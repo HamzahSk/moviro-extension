@@ -15,6 +15,9 @@ on:
 permissions:
   contents: write
 
+env:
+  BUILDS_BRANCH: builds
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,21 +26,44 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: "src"
+          persist-credentials: false
 
       - name: Checkout builds branch
+        id: builds_checkout
+        continue-on-error: true
         uses: actions/checkout@v4
         with:
           ref: "builds"
           path: "builds"
-          token: ${{ secrets.PAT_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Prepare builds branch
+        run: |
+          set -euo pipefail
+          BUILD_DIR="$GITHUB_WORKSPACE/builds"
+          if [ ! -d "$BUILD_DIR/.git" ]; then
+            echo "::warning::Branch '$BUILDS_BRANCH' belum ada, dibuat baru"
+            rm -rf "$BUILD_DIR"
+            mkdir -p "$BUILD_DIR"
+            cd "$BUILD_DIR"
+            git init -q
+            git checkout -q -b "$BUILDS_BRANCH"
+            git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fi
+          echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
 
       - name: Clean old builds
         run: |
-          cd $GITHUB_WORKSPACE/builds
+          set -euo pipefail
+          cd "$BUILD_DIR"
           # Simpan repo.json (static metadata, bukan generated)
-          cp repo.json /tmp/repo.json 2>/dev/null || true
+          if [ -f repo.json ]; then
+            cp repo.json "$RUNNER_TEMP/repo.json"
+          elif [ -f "$GITHUB_WORKSPACE/src/repo.json" ]; then
+            cp "$GITHUB_WORKSPACE/src/repo.json" "$RUNNER_TEMP/repo.json"
+          fi
           # Hapus semua kecuali .git
-          find . -maxdepth 1 ! -name '.git' ! -name '.' -exec rm -rf {} +
+          find . -maxdepth 1 -mindepth 1 ! -name '.git' -exec rm -rf {} +
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -52,31 +78,142 @@ jobs:
 
       - name: Build Plugins
         run: |
-          cd $GITHUB_WORKSPACE/src
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/src"
           chmod +x gradlew
-          ./gradlew make makePluginsJson
-          cp **/build/*.cs3 $GITHUB_WORKSPACE/builds/
-          cp build/plugins.json $GITHUB_WORKSPACE/builds/
-          # Restore repo.json
-          cp /tmp/repo.json $GITHUB_WORKSPACE/builds/repo.json 2>/dev/null || true
+          ./gradlew --no-daemon make makePluginsJson
+
+          count=0
+          while IFS= read -r -d '' f; do
+            cp "$f" "$BUILD_DIR/"
+            count=$((count + 1))
+          done < <(find "$GITHUB_WORKSPACE/src" -mindepth 3 -maxdepth 3 -path '*/build/*.cs3' -print0)
+          echo "Menyalin $count file .cs3"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Tidak ada file .cs3 yang dihasilkan build"
+            exit 1
+          fi
+
+          if [ -f build/plugins.json ]; then
+            cp build/plugins.json "$BUILD_DIR/"
+          else
+            echo "::error::build/plugins.json tidak ditemukan (task makePluginsJson gagal?)"
+            exit 1
+          fi
+
+      - name: Generate repo.json
+        run: |
+          set -euo pipefail
+          SRC="$RUNNER_TEMP/repo.json"
+          NAME="Nonton Indo"
+          DESC="CloudStream 3 extensions untuk situs streaming Indonesia"
+          if [ -f "$SRC" ] && jq -e . "$SRC" >/dev/null 2>&1; then
+            NAME=$(jq -r '.name // empty' "$SRC")
+            DESC=$(jq -r '.description // empty' "$SRC")
+            [ -n "$NAME" ] || NAME="Nonton Indo"
+            [ -n "$DESC" ] || DESC="CloudStream 3 extensions untuk situs streaming Indonesia"
+          fi
+          PLUGIN_URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${BUILDS_BRANCH}/plugins.json"
+          jq -n --arg n "$NAME" --arg d "$DESC" --arg u "$PLUGIN_URL" \
+            '{name:$n, description:$d, manifestVersion:1, pluginLists:[$u]}' > "$BUILD_DIR/repo.json"
+          cat "$BUILD_DIR/repo.json"
+
+      - name: Resolve push token
+        id: token
+        env:
+          PAT: ${{ secrets.PAT_TOKEN }}
+          GH: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
+          TOKEN_FILE="$RUNNER_TEMP/push_token"
+          rm -f "$TOKEN_FILE"
+
+          can_push() {
+            local tok="$1" resp
+            [ -z "$tok" ] && return 1
+            resp=$(curl -sS -m 20 \
+              -H "Authorization: Bearer $tok" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$REPO") || return 1
+            printf '%s' "$resp" | jq -e '.permissions.push == true' >/dev/null 2>&1
+          }
+
+          pick() {
+            local label="$1" tok="$2" status
+            if [ -z "$tok" ]; then
+              echo "::warning::$label tidak tersedia, dilewati"
+              return 1
+            fi
+            if can_push "$tok"; then
+              echo "::add-mask::$tok"
+              printf '%s' "$tok" > "$TOKEN_FILE"
+              chmod 600 "$TOKEN_FILE"
+              echo "Token dipakai: $label (punya izin push)"
+              return 0
+            fi
+            status=$(curl -sS -o /dev/null -w '%{http_code}' -m 20 \
+              -H "Authorization: Bearer $tok" \
+              "https://api.github.com/repos/$REPO" || echo "?")
+            echo "::warning::$label tidak bisa push ke $REPO (HTTP $status). Token expired? scope 'repo' / 'Contents: Read and write' belum dicentang?"
+            return 1
+          }
+
+          if pick "secrets.PAT_TOKEN" "$PAT"; then
+            echo "source=PAT_TOKEN" >> "$GITHUB_OUTPUT"
+          elif pick "GITHUB_TOKEN" "$GH"; then
+            echo "source=GITHUB_TOKEN" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Tidak ada token yang bisa push ke $REPO."
+            echo "::error::Perbaiki salah satu: (a) buat PAT baru (classic: scope 'repo' / fine-grained: Contents read+write) lalu simpan sebagai secret PAT_TOKEN, atau (b) Settings > Actions > General > Workflow permissions > Read and write."
+            exit 1
+          fi
 
       - name: Push builds
         env:
-          PUSH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TOKEN_SOURCE: ${{ steps.token.outputs.source }}
         run: |
-          cd $GITHUB_WORKSPACE/builds
-          git remote set-url origin "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git"
-          git config --local user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
+          set -euo pipefail
+          cd "$BUILD_DIR"
+
+          TOKEN=$(cat "$RUNNER_TEMP/push_token")
+          [ -n "$TOKEN" ] || { echo "::error::Token push kosong"; exit 1; }
+
+          # Buang credential yang disisipkan actions/checkout (ini penyebab 403)
+          git config --local --unset-all 'http.https://github.com/.extraheader' || true
+          git config --local --unset-all credential.helper || true
+
           git config --local user.name "${GITHUB_ACTOR}"
+          git config --local user.email "${GITHUB_ACTOR_ID:-0}+${GITHUB_ACTOR}@users.noreply.github.com"
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+
           git add -A
-          git commit --amend --reset-author -m "Build $GITHUB_SHA" || exit 0
-          git push --force
+          if git diff --cached --quiet && git rev-parse --verify HEAD >/dev/null 2>&1; then
+            echo "Tidak ada perubahan untuk di-commit"
+            exit 0
+          fi
+
+          MSG="Build ${GITHUB_SHA:0:12} [${TOKEN_SOURCE}]"
+          if git rev-parse --verify HEAD >/dev/null 2>&1; then
+            git commit -q --amend --reset-author -m "$MSG"
+          else
+            git commit -q -m "$MSG"
+          fi
+
+          # Token lewat header, bukan URL, supaya tidak bocor ke log
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" \
+            push --force origin "HEAD:${BUILDS_BRANCH}"
+          echo "Push ke branch '$BUILDS_BRANCH' berhasil"
 
       - name: Purge jsDelivr cache
         if: success()
         run: |
+          set -uo pipefail
+          cd "$BUILD_DIR"
           sleep 2
-          curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@builds/plugins.json" || true
-          curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@builds/repo.json" || true
-          curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@builds/LayarAsia.cs3" || true
-          curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@builds/PusatFilm.cs3" || true
+          for f in *.json *.cs3; do
+            [ -f "$f" ] || continue
+            echo "purge $f"
+            curl -sS -m 15 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${BUILDS_BRANCH}/${f}" || true
+          done

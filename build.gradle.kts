@@ -34,7 +34,10 @@ subprojects {
     apply(plugin = "com.lagradost.cloudstream3.gradle")
 
     cloudstream {
-        setRepo(System.getenv("GITHUB_REPOSITORY") ?: "https://github.com/ExtremeBoyGG/nonton-indo")
+        setRepo(
+            (System.getenv("GITHUB_REPOSITORY") ?: "HamzahSk/moviro-extension")
+                .let { if (it.startsWith("http")) it else "https://github.com/$it" }
+        )
         authors = listOf("ExtremeBoy")
     }
 
