@@ -87,7 +87,7 @@ jobs:
           while IFS= read -r -d '' f; do
             cp "$f" "$BUILD_DIR/"
             count=$((count + 1))
-          done < <(find "$GITHUB_WORKSPACE/src" -mindepth 3 -maxdepth 3 -path '*/build/*.cs3' -print0)
+          done < <(find "$GITHUB_WORKSPACE/src" -type f -name '*.cs3' -path '*/build/*' -print0)
           echo "Menyalin $count file .cs3"
           if [ "$count" -eq 0 ]; then
             echo "::error::Tidak ada file .cs3 yang dihasilkan build"

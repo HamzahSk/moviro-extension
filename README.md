@@ -118,13 +118,41 @@ git clone https://github.com/ExtremeBoyGG/nonton-indo.git
 cd nonton-indo
 
 # Build semua plugin
-./gradlew assembleRelease
+./gradlew make makePluginsJson
 
-# Build satu plugin
-./gradlew :AnimeIndo:assembleRelease
+# Build satu plugin (path modul = :<lang>:<ekstension>)
+./gradlew :id:anime-indo:make
 ```
 
-File `.cs3` akan dihasilkan di folder `build/` masing-masing plugin.
+File `.cs3` akan dihasilkan di folder `build/` masing-masing plugin, mis.
+`src/id/anime-indo/build/anime-indo.cs3`.
+
+### Struktur Project
+
+```
+src/
+├── id/                         # plugin berbahasa Indonesia
+│   ├── anichin/
+│   │   ├── build.gradle.kts    # metadata cloudstream (language, tvTypes, iconUrl)
+│   │   └── src/main/kotlin/com/indo/
+│   │       ├── Anichin.kt
+│   │       └── AnichinPlugin.kt
+│   ├── anime-indo/
+│   └── ...
+├── en/                         # plugin berbahasa Inggris
+│   ├── arrow-tv/
+│   └── hanime/
+└── all/                        # plugin multi-bahasa (bila ada)
+```
+
+Aturan penamaan folder:
+
+- `src/<lang>/<ekstension>` — `<lang>` mengikuti `language` di `build.gradle.kts`
+  (`id`, `en`, atau `all`), `<ekstension>` adalah nama situs yang dinormalisasi:
+  huruf kecil dan kata dipisah tanda `-` (contoh `anime-indo`, `pusat-film`,
+  `arrow-tv`, `ca3d`, `lk21`).
+- Folder baru otomatis terdaftar sebagai modul Gradle lewat `settings.gradle.kts`,
+  jadi tidak perlu mengedit file itu.
 
 ---
 

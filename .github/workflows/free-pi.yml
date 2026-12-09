@@ -1,0 +1,939 @@
+name: free-pi Scraper Developer
+run-name: free-pi · ${{ inputs.model || 'config default' }} · ${{ github.event_name == 'push' && 'prompt.md' || github.event_name }}
+
+# Alur workflow ini mengikuti .github/workflows/codex.yml langkah demi langkah:
+#   freepi-run : checkout → restore sesi + checkpoint worktree → Android SDK &
+#                emulator (opsional) → `pi` dengan retry & resume sesi →
+#                artifact + diagnostik emulator
+#   verify     : terapkan hasil agent lalu lint, test, dan smoke check CLI
+#
+# Bedanya hanya driver agent-nya: `pi` (paket @earendil-works/pi-coding-agent)
+# dengan .github/free-pi/models.json yang menunjuk ke https://api.freepi.ai/v1
+# memakai repo secret FREEPI_TOKEN. Knob model/thinking/tools/waktu retry
+# dibaca dari .github/free-pi/config.json (lihat .github/free-pi/SETUP.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Prompt override (kosong = pakai prompt.md)
+        type: string
+        required: false
+        default: ""
+      model:
+        description: free-pi model id (kosong = dari config.json)
+        type: string
+        required: false
+        default: ""
+      thinking:
+        description: Thinking level, kosong = config.json (off/low/medium/high)
+        type: string
+        required: false
+        default: ""
+      tools:
+        description: Tool allowlist, koma (kosong = dari config.json)
+        type: string
+        required: false
+        default: ""
+      with_emulator:
+        description: "Boot Android emulator (untuk scrape aplikasi)"
+        type: boolean
+        default: false
+      test_emulator_only:
+        description: "Hanya boot & verifikasi emulator (lewati free-pi)"
+        type: boolean
+        default: false
+
+  # Otomatis berjalan saat prompt.md berubah. Agent HANYA dijalankan bila
+  # prompt.md memuat marker <freepi> (sesi baru) atau <freepi: SESSION_ID>
+  # (lanjutkan sesi). Tanpa marker, job freepi-run selesai cepat tanpa agent,
+  # emulator, upload, dan tanpa verify.
+  push:
+    branches:
+      - main
+    paths:
+      - "prompt.md"
+
+  workflow_call:
+    inputs:
+      prompt:
+        type: string
+        required: true
+      model:
+        type: string
+        required: false
+        default: ""
+      thinking:
+        type: string
+        required: false
+        default: ""
+      tools:
+        type: string
+        required: false
+        default: ""
+      with_emulator:
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      FREEPI_TOKEN:
+        required: true
+
+concurrency:
+  group: free-pi-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # Dipakai untuk menghapus cache sesi lama ("Purge stale session caches").
+  actions: write
+
+env:
+  PI_CLI_VERSION: "latest"
+  NODE_VERSION: "22"
+  # Project ini CloudStream 3 extension: Kotlin + Gradle, compileSdk 33.
+  ANDROID_COMPILE_SDK: "33"
+  ANDROID_BUILD_TOOLS: "33.0.2"
+  ANDROID_API_LEVEL: "34"
+  ANDROID_SYSTEM_IMAGE: "system-images;android-34;google_apis;x86_64"
+  ANDROID_AVD_NAME: "scraper_avd"
+  ANDROID_EMULATOR_TIMEOUT_SECONDS: "900"
+  PI_SKIP_VERSION_CHECK: "1"
+  PI_TELEMETRY: "0"
+  NO_COLOR: "1"
+  CI: "true"
+  FREEPI_CONFIG_FILE: ".github/free-pi/config.json"
+
+jobs:
+  freepi-run:
+    name: free-pi Agent Run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+
+    outputs:
+      should_verify: ${{ steps.check-marker.outputs.should_verify == 'true' || github.event_name != 'push' }}
+      session_id: ${{ steps.publish-session.outputs.session_id }}
+
+    env:
+      FREEPI_TOKEN: ${{ secrets.FREEPI_TOKEN }}
+      FREEPI_BASE_SHA: ${{ github.sha }}
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_HEADLESS: "1"
+      ENABLE_ANDROID_EMULATOR: ${{ github.event_name == 'push' && '1' || (inputs.with_emulator || inputs.test_emulator_only) && '1' || '0' }}
+
+    steps:
+      - name: Initialize runner temp paths
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          echo "FREEPI_HOME=$RUNNER_TEMP/freepi-home" >> "$GITHUB_ENV"
+          echo "FREEPI_RECOVERY_DIR=$RUNNER_TEMP/freepi-recovery" >> "$GITHUB_ENV"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Restore free-pi session cache
+        if: env.FREEPI_SKIP != '1'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.FREEPI_HOME }}
+          # Key memuat tag sesi:
+          #   <session id>          -> resume: prefix match mengambil cache terbaru
+          #                            milik sesi itu saja
+          #   new-<run>-<attempt>   -> sesi baru: key ini tidak akan pernah match,
+          #                            jadi cache sesi lama tidak di-restore
+          key: freepi-session-${{ env.FREEPI_CACHE_TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            freepi-session-${{ env.FREEPI_CACHE_TAG }}-
+
+      - name: Purge stale free-pi session caches
+        # Saat sesi BARU, cache sesi lama di ref ini tidak dipakai lagi, jadi
+        # dihapus supaya tidak menumpuk dan tidak pernah ikut ter-restore.
+        if: env.FREEPI_SKIP != '1' && env.FREEPI_SESSION_ID == ''
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          api="${GITHUB_API_URL:-https://api.github.com}/repos/${GITHUB_REPOSITORY}/actions/caches"
+          keep_prefix="freepi-session-${FREEPI_CACHE_TAG}-"
+
+          if ! command -v jq >/dev/null 2>&1; then
+            echo "::warning::jq tidak tersedia; purge cache sesi dilewati."
+            exit 0
+          fi
+
+          mapfile -t rows < <(
+            curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$api?per_page=100" \
+              | jq -r '.actions_caches[]? | [.id, .key, (.ref // "")] | @tsv' || true
+          )
+
+          deleted=0
+          for row in "${rows[@]}"; do
+            [[ -z "$row" ]] && continue
+            cache_id="${row%%$'\t'*}"
+            rest="${row#*$'\t'}"
+            cache_key="${rest%%$'\t'*}"
+            cache_ref="${rest#*$'\t'}"
+            [[ "$cache_key" == freepi-session-* ]] || continue
+            [[ "$cache_ref" == "$GITHUB_REF" ]] || continue
+            [[ "$cache_key" == "$keep_prefix"* ]] && continue
+            if curl -fsS -X DELETE -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$api/$cache_id" >/dev/null; then
+              deleted=$((deleted + 1))
+            fi
+          done
+          echo "Cache sesi lama dihapus: $deleted"
+          echo "Session cache yang dipertahankan: ${keep_prefix}*"
+
+      - name: Restore worktree checkpoint
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          checkpoint_dir="$FREEPI_HOME/recovery-checkpoint"
+
+          # Patch & file untracked dari run sebelumnya bisa di-restore. Kalau
+          # dasarnya commit yang sama dengan sekarang -> restore penuh dan
+          # ketat (gagal bila tidak bisa apply). Lintas run (commit baru,
+          # mis. resume <freepi: id>) -> coba apply bertoleran: kalau patch
+          # tidak bisa diterapkan, dilewati dengan warning, jangan gagalkan
+          # job (sesi tetap dilanjutkan lewat transcript).
+          checkpoint_base=""
+          if [[ -s "$checkpoint_dir/base-sha.txt" ]]; then
+            checkpoint_base="$(<"$checkpoint_dir/base-sha.txt")"
+          fi
+          same_commit="no"
+          if [[ -n "$checkpoint_base" && "$checkpoint_base" == "$GITHUB_SHA" ]]; then
+            same_commit="yes"
+          fi
+
+          if [[ -s "$checkpoint_dir/worktree.patch" ]]; then
+            if [[ "$same_commit" == "yes" ]]; then
+              git apply --check --binary "$checkpoint_dir/worktree.patch"
+              git apply --binary "$checkpoint_dir/worktree.patch"
+              echo "Restored tracked-file progress (same commit $GITHUB_SHA)."
+            else
+              if git apply --check --binary "$checkpoint_dir/worktree.patch" 2>/dev/null; then
+                git apply --binary "$checkpoint_dir/worktree.patch"
+                echo "Restored tracked-file progress dari $checkpoint_base (lintas run)."
+              else
+                echo "::warning::Patch checkpoint dari $checkpoint_base tidak bisa diterapkan ke $GITHUB_SHA; progress file tracked dilewati. Sesi tetap dilanjutkan lewat transcript."
+              fi
+            fi
+          fi
+
+          if [[ -s "$checkpoint_dir/untracked-files.tar.gz" ]]; then
+            if [[ "$same_commit" == "yes" ]]; then
+              tar -xzf "$checkpoint_dir/untracked-files.tar.gz"
+              echo "Restored untracked-file progress."
+            else
+              restore_tmp="$RUNNER_TEMP/untracked-restore"
+              rm -rf "$restore_tmp"
+              mkdir -p "$restore_tmp"
+              tar -xzf "$checkpoint_dir/untracked-files.tar.gz" -C "$restore_tmp"
+              while IFS= read -r -d '' relpath; do
+                rel="${relpath#./}"
+                # Jangan menimpa file yang sekarang sudah tracked dengan isi
+                # berbeda (mungkin sudah dimodifikasi/commit oleh user).
+                if git ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+                  if [[ ! -f "$rel" ]] || ! cmp -s "$restore_tmp/$relpath" "$rel"; then
+                    echo "::warning::Lewati restore '$rel': sekarang tracked dengan isi berbeda."
+                    continue
+                  fi
+                fi
+                mkdir -p "$(dirname "$rel")"
+                cp -a "$restore_tmp/$relpath" "$rel"
+              done < <(cd "$restore_tmp" && find . -type f -print0)
+              echo "Restored untracked-file progress (lintas run, tanpa menimpa file tracked)."
+            fi
+          fi
+
+      - name: Check <freepi> marker
+        id: check-marker
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ ! -f prompt.md ]]; then
+            echo "::error::prompt.md tidak ditemukan."
+            exit 1
+          fi
+
+          # Aturan sesi (berlaku untuk SEMUA event):
+          #   <freepi: ID>  -> LANJUTKAN sesi ID tersebut (satu-satunya cara resume)
+          #   <freepi>      -> sesi BARU
+          #   tanpa marker  -> sesi BARU (dispatch tetap jalan; push di-skip)
+          #
+          # Tanpa session id eksplisit TIDAK ADA resume: cache sesi lama tidak
+          # di-restore (tag cache unik per run), file sesi lama dibersihkan oleh
+          # run-free-pi-with-recovery.sh, dan cache sesi lama dihapus ke langkah
+          # "Purge stale session caches". Jadi run tidak lagi "nyangkut" di sesi
+          # sebelumnya saat prompt tidak memuat session id.
+          should_verify="1"
+          marker_present="no"
+          sid=""
+          if grep -Eq '<freepi([[:space:]]*:[[:space:]]*[^>]*)?>' prompt.md; then
+            marker_present="yes"
+            sid="$(sed -nE 's/.*<freepi[[:space:]]*:[[:space:]]*([^>]+)>.*/\1/p' prompt.md | tail -n1 | tr -d '[:space:]' || true)"
+          fi
+
+          if [[ -n "$sid" ]]; then
+            if [[ "$sid" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              {
+                echo "FREEPI_SESSION_ID=$sid"
+                echo "FREEPI_CACHE_TAG=$sid"
+              } >> "$GITHUB_ENV"
+              echo "::notice::Marker <freepi: $sid> ditemukan; run akan MELANJUTKAN sesi $sid."
+            else
+              echo "::error::Session id pada marker tidak valid: '$sid' (hanya huruf, angka, titik, strip, underscore)."
+              exit 1
+            fi
+          elif [[ "$marker_present" == "no" && "$GITHUB_EVENT_NAME" == "push" ]]; then
+            echo "FREEPI_SKIP=1" >> "$GITHUB_ENV"
+            should_verify="0"
+            echo "::notice::Tidak ada marker <freepi> di prompt.md; job agent dilewati (skip). Tambahkan '<freepi>' untuk sesi baru atau '<freepi: SESSION_ID>' untuk melanjutkan sesi."
+          else
+            {
+              echo "FREEPI_FORCE_NEW_SESSION=1"
+              echo "FREEPI_CACHE_TAG=new-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            } >> "$GITHUB_ENV"
+            echo "::notice::Tidak ada session id pada prompt; run akan MEMULAI sesi baru dan membersihkan sesi lama."
+          fi
+          echo "should_verify=$should_verify" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Load free-pi configuration
+        if: env.FREEPI_SKIP != '1'
+        shell: bash
+        env:
+          INPUT_MODEL: ${{ inputs.model }}
+          INPUT_THINKING: ${{ inputs.thinking }}
+          INPUT_TOOLS: ${{ inputs.tools }}
+        run: |
+          set -Eeuo pipefail
+          # Nilai FREEPI_* ditulis ke $GITHUB_ENV, jadi baru tersedia di step
+          # berikutnya (bukan di step ini); ringkasan model/thinking dicetak
+          # oleh config.mjs sendiri.
+          node .github/free-pi/config.mjs
+
+      - name: Set up Java 17
+        # Selalu dipasang (bukan hanya saat emulator): agent perlu bisa
+        # `./gradlew make makePluginsJson` untuk memverifikasi modul Kotlin.
+        if: env.FREEPI_SKIP != '1'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        if: env.FREEPI_SKIP != '1'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-${{ env.ANDROID_COMPILE_SDK }} build-tools;${{ env.ANDROID_BUILD_TOOLS }}'
+
+      - name: Cache Gradle
+        if: env.FREEPI_SKIP != '1'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'settings.gradle.kts', '*/build.gradle.kts') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Warm up Gradle wrapper
+        if: env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --version
+
+      - name: Enable KVM hardware acceleration
+        if: env.ENABLE_ANDROID_EMULATOR == '1' && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ ! -e /dev/kvm ]]; then
+            echo "::error::/dev/kvm tidak tersedia. Emulator x86_64 membutuhkan KVM."
+            exit 1
+          fi
+
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules || true
+          sudo udevadm trigger --name-match=kvm || true
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
+
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "::error::User runner masih tidak punya akses baca/tulis ke /dev/kvm."
+            exit 1
+          fi
+          echo "Akses KVM untuk user runner sudah siap."
+
+      - name: Cache Android system image
+        if: env.ENABLE_ANDROID_EMULATOR == '1' && env.FREEPI_SKIP != '1'
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_SDK_ROOT }}/system-images
+          key: android-sysimg-${{ runner.os }}-api${{ env.ANDROID_API_LEVEL }}-v2
+
+      - name: Install Android emulator & system image
+        if: env.ENABLE_ANDROID_EMULATOR == '1' && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+
+          (yes || true) | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "emulator" "platforms;android-${ANDROID_API_LEVEL}" "$ANDROID_SYSTEM_IMAGE"
+
+          {
+            sdkmanager --list_installed 2>/dev/null \
+              | grep -E 'emulator|platform-tools|system-images' || true
+          } > "$RUNNER_TEMP/emulator-packages.txt"
+          cat "$RUNNER_TEMP/emulator-packages.txt"
+
+          if ! emulator -accel-check > "$RUNNER_TEMP/emulator-accel-check.txt" 2>&1; then
+            cat "$RUNNER_TEMP/emulator-accel-check.txt" || true
+            echo "::error::Emulator tidak bisa memakai akselerasi KVM."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/emulator-accel-check.txt"
+
+      - name: Create AVD
+        if: env.ENABLE_ANDROID_EMULATOR == '1' && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+
+          mkdir -p "$ANDROID_AVD_HOME"
+          if ! printf 'no\n' | avdmanager create avd \
+            --name "$ANDROID_AVD_NAME" \
+            --package "$ANDROID_SYSTEM_IMAGE" \
+            --device "pixel_6" \
+            --force; then
+            echo "::error::Gagal membuat AVD. Daftar device yang tersedia:"
+            avdmanager list device || true
+            exit 1
+          fi
+
+          avd_config="$ANDROID_AVD_HOME/$ANDROID_AVD_NAME.avd/config.ini"
+          if [[ ! -f "$avd_config" ]]; then
+            echo "::error::config.ini AVD tidak ditemukan: $avd_config"
+            exit 1
+          fi
+
+          cat >> "$avd_config" <<'EOF'
+          hw.ramSize=4096
+          hw.keyboard=yes
+          disk.dataPartition.size=6G
+          hw.cpu.ncore=2
+          EOF
+          grep -E '^(hw.ramSize|hw.keyboard|disk.dataPartition.size|hw.cpu.ncore)=' "$avd_config" || true
+
+      - name: Boot Android emulator (background)
+        if: env.ENABLE_ANDROID_EMULATOR == '1' && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH" >> "$GITHUB_ENV"
+          export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$RUNNER_TEMP/avd}"
+
+          if [[ ! -e /dev/kvm ]]; then
+            echo "::error::/dev/kvm tidak tersedia. Emulator x86_64 tidak bisa jalan tanpa KVM."
+            exit 1
+          fi
+
+          adb kill-server >/dev/null 2>&1 || true
+          adb start-server
+
+          log_file="$RUNNER_TEMP/emulator.log"
+          : > "$log_file"
+
+          nohup "$ANDROID_HOME/emulator/emulator" -avd "$ANDROID_AVD_NAME" \
+            -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+            -gpu swiftshader_indirect -memory 4096 -cores 2 -accel on \
+            > "$log_file" 2>&1 &
+          emulator_pid=$!
+          echo "$emulator_pid" > "$RUNNER_TEMP/emulator.pid"
+          disown 2>/dev/null || true
+
+          echo "Menunggu emulator boot..."
+          deadline=$(( SECONDS + ANDROID_EMULATOR_TIMEOUT_SECONDS ))
+          booted=""
+          while (( SECONDS < deadline )); do
+            emu_state="$(ps -p "$emulator_pid" -o stat= 2>/dev/null | tr -d ' ' || true)"
+            if [[ -z "$emu_state" || "$emu_state" == Z* ]]; then
+              echo "::error::Proses emulator berhenti sebelum boot selesai (state: ${emu_state:-gone})."
+              tail -n 120 "$log_file" || true
+              exit 1
+            fi
+
+            if adb get-state 2>/dev/null | grep -qx 'device'; then
+              boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [[ "$boot_completed" == "1" ]]; then
+                booted="yes"
+                break
+              fi
+            fi
+            sleep 5
+          done
+
+          if [[ "$booted" != "yes" ]]; then
+            echo "::error::Emulator tidak selesai boot dalam ${ANDROID_EMULATOR_TIMEOUT_SECONDS}s"
+            tail -n 120 "$log_file" || true
+            exit 1
+          fi
+
+          timeout 60 adb wait-for-device || true
+          adb shell input keyevent 82 || true
+          adb shell settings put global device_provisioned 1 || true
+          adb shell settings put secure user_setup_complete 1 || true
+          adb shell pm disable-user --user 0 com.google.android.setupwizard >/dev/null 2>&1 || true
+          adb shell svc power stayon true || true
+          adb shell settings put global window_animation_scale 0 || true
+          adb shell settings put global transition_animation_scale 0 || true
+          adb shell settings put global animator_duration_scale 0 || true
+          adb shell settings put global verifier_verify_adb_installs 0 || true
+
+          serial="$(adb devices | awk 'NR>1 && $2=="device" {print $1; exit}')"
+          if [[ -z "$serial" ]]; then
+            echo "::error::Tidak ada device adb yang siap setelah boot."
+            adb devices -l || true
+            exit 1
+          fi
+          echo "ANDROID_SERIAL=$serial" >> "$GITHUB_ENV"
+          adb devices -l
+          adb shell getprop ro.build.version.release
+          adb shell getprop sys.boot_completed
+
+          sleep 5
+
+      - name: Verify emulator for free-pi
+        if: env.ENABLE_ANDROID_EMULATOR == '1' && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          adb get-state
+          adb devices -l
+          adb shell getprop ro.product.model
+          adb shell getprop sys.boot_completed
+          adb shell wm size
+          adb shell input keyevent KEYCODE_WAKEUP || true
+          adb shell wm dismiss-keyguard || true
+          adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true
+          adb shell input keyevent 3 || true
+          sleep 5
+
+          dump_ok=""
+          for attempt in 1 2 3 4 5; do
+            if timeout 90 adb shell uiautomator dump /sdcard/smoke-window_dump.xml >"$RUNNER_TEMP/uiautomator.log" 2>&1 \
+              && adb shell ls /sdcard/smoke-window_dump.xml >/dev/null 2>&1; then
+              dump_ok="yes"
+              break
+            fi
+            echo "uiautomator dump percobaan $attempt gagal: $(tr '\n' ' ' < "$RUNNER_TEMP/uiautomator.log" 2>/dev/null || true)"
+            adb shell input keyevent KEYCODE_WAKEUP || true
+            adb shell wm dismiss-keyguard || true
+            adb shell input keyevent 3 || true
+            sleep 5
+          done
+
+          if [[ "$dump_ok" != "yes" ]]; then
+            echo "::error::uiautomator dump gagal setelah 5 percobaan."
+            adb shell dumpsys window | sed -n '1,80p' || true
+            exit 1
+          fi
+          adb shell ls -l /sdcard/smoke-window_dump.xml
+          adb exec-out screencap -p > "$RUNNER_TEMP/emu-smoke.png"
+          file "$RUNNER_TEMP/emu-smoke.png" || true
+          echo "Emulator siap dipakai free-pi: adb, screencap, uiautomator dump."
+
+      - name: Install pi
+        if: inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for attempt in 1 2 3; do
+            if timeout 5m npm install --global --ignore-scripts "@earendil-works/pi-coding-agent@${PI_CLI_VERSION}"; then
+              pi --version
+              exit 0
+            fi
+            if (( attempt < 3 )); then
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Unable to install pi"
+          exit 1
+
+      - name: Configure the free-pi provider
+        if: inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ -z "${FREEPI_TOKEN:-}" ]]; then
+            echo "::error::Secret FREEPI_TOKEN is missing. See .github/free-pi/SETUP.md"
+            exit 1
+          fi
+          # Mask the token before any command could echo it.
+          echo "::add-mask::${FREEPI_TOKEN}"
+          mkdir -p "$HOME/.pi/agent"
+          install -m 600 .github/free-pi/models.json "$HOME/.pi/agent/models.json"
+          node .github/free-pi/account.mjs
+
+      - name: Check free-pi recovery support
+        if: inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          pi --version
+          # Jangan pipe `pi --help` langsung ke grep: pipefail akan melihat SIGPIPE
+          # dari pi sebagai kegagalan.
+          help_file="$RUNNER_TEMP/pi-help.txt"
+          pi --help > "$help_file"
+          grep -q -- '--session-id' "$help_file"
+          grep -q -- '--session-dir' "$help_file"
+          grep -q -- '--mode' "$help_file"
+          node .github/free-pi/events.mjs status /dev/null
+
+      - name: Resolve prompt
+        if: inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        shell: bash
+        env:
+          INPUT_PROMPT: ${{ inputs.prompt }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/prompt"
+          resolved="$RUNNER_TEMP/prompt/freepi-prompt.md"
+
+          if [[ -n "${INPUT_PROMPT:-}" ]]; then
+            printf '%s\n' "$INPUT_PROMPT" > "$resolved"
+            echo "Using the workflow_dispatch prompt ($(wc -c < "$resolved") bytes)"
+          else
+            if [[ ! -s prompt.md ]]; then
+              echo "::error::No prompt given and prompt.md is missing or empty."
+              exit 1
+            fi
+            cp prompt.md "$resolved"
+            echo "Using prompt.md ($(wc -c < "$resolved") bytes)"
+          fi
+          echo "FREEPI_PROMPT_FILE=$resolved" >> "$GITHUB_ENV"
+
+      - name: Run free-pi with session recovery
+        if: inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          echo "Repository: $GITHUB_WORKSPACE"
+          echo "Project: nonton-indo (CloudStream 3 extensions, Kotlin + Gradle)"
+          echo "Java: $(java -version 2>&1 | head -n1)"
+          echo "Node: $(node --version) / npm: $(npm --version)"
+          echo "Modul: $(find . -mindepth 2 -maxdepth 2 -name build.gradle.kts -not -path './.github/*' | wc -l) modul Kotlin"
+          echo "Model: free-pi/${FREEPI_MODEL:-unknown} (thinking ${FREEPI_THINKING:-unknown})"
+          if [[ -n "${FREEPI_SESSION_ID:-}" ]]; then
+            echo "Resuming free-pi session: ${FREEPI_SESSION_ID}"
+          fi
+
+          bash .github/scripts/run-free-pi-with-recovery.sh "$FREEPI_PROMPT_FILE"
+
+      # Session id (sesi baru maupun resume) dipublikasikan supaya bisa
+      # di-copy dari job summary lalu dipakai sebagai <freepi: id> di
+      # prompt.md untuk melanjutkan sesi pada run berikutnya.
+      - name: Publish session id
+        id: publish-session
+        if: always() && inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          recap_file="${FREEPI_RECAP_FILE:-ai-response-recap.txt}"
+          sid=""
+          if [[ -f "$recap_file" ]]; then
+            sid="$(sed -nE 's/^Session ID: (.+)$/\1/p' "$recap_file" | head -n1 | tr -d '[:space:]' || true)"
+          fi
+          if [[ -z "$sid" && -n "${FREEPI_SESSION_ID:-}" ]]; then
+            sid="$FREEPI_SESSION_ID"
+          fi
+          if [[ -n "$sid" ]]; then
+            echo "session_id=$sid" >> "$GITHUB_OUTPUT"
+          fi
+
+          summary_file="$GITHUB_STEP_SUMMARY"
+          # Tangani runner lokal tanpa GITHUB_STEP_SUMMARY.
+          [[ -f "$summary_file" ]] || summary_file=/dev/null
+          {
+            echo "## free-pi sesi dapat dilanjutkan"
+            echo ""
+            if [[ -f "$recap_file" ]]; then
+              echo "Status: $(sed -nE 's/^free-pi recovery result: (.+)$/\1/p' "$recap_file" | tail -n1 | tr -d '[:space:]' || true)" 
+            else
+              echo "Status: tidak ada ai-response-recap.txt ($recap_file)"
+            fi
+            echo ""
+            echo 'Untuk melanjutkan sesi ini pada run berikutnya, tempel marker ini di prompt.md:'
+            echo ""
+            printf '```\n<freepi: %s>\n```\n' "$sid"
+          } >> "$summary_file"
+
+      - name: Collect changed files and recovery diagnostics
+        if: always() && env.FREEPI_SKIP != '1'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          mkdir -p "$FREEPI_HOME"
+
+          git add -A
+
+          mkdir -p output_artifact freepi_diagnostics
+          : > output_artifact/deleted_files.txt
+
+          while IFS= read -r -d '' file; do
+            if [[ -e "$file" || -L "$file" ]]; then
+              mkdir -p "output_artifact/$(dirname "$file")"
+              cp -a "$file" "output_artifact/$file"
+            else
+              printf '%s\n' "$file" >> output_artifact/deleted_files.txt
+            fi
+          done < <(git diff --cached --name-only -z)
+
+          if [[ -s ai-response-recap.txt ]]; then
+            cp ai-response-recap.txt output_artifact/ai-response-recap.txt
+          fi
+
+          if [[ -d "$FREEPI_RECOVERY_DIR" ]]; then
+            cp -a "$FREEPI_RECOVERY_DIR/." freepi_diagnostics/
+          fi
+
+          if [[ -d "$FREEPI_HOME/sessions" ]]; then
+            mkdir -p freepi_diagnostics/sessions
+            cp -a "$FREEPI_HOME/sessions/." freepi_diagnostics/sessions/ || true
+          fi
+
+          if [[ -d "$FREEPI_HOME/recovery-checkpoint" ]]; then
+            mkdir -p freepi_diagnostics/recovery-checkpoint
+            cp -a "$FREEPI_HOME/recovery-checkpoint/." freepi_diagnostics/recovery-checkpoint/ || true
+          fi
+
+          if [[ -f "$RUNNER_TEMP/emulator.log" ]]; then
+            tail -n 500 "$RUNNER_TEMP/emulator.log" > freepi_diagnostics/emulator.log || true
+          fi
+          cp "$RUNNER_TEMP/emulator-packages.txt" freepi_diagnostics/emulator-packages.txt 2>/dev/null || true
+          cp "$RUNNER_TEMP/emulator-accel-check.txt" freepi_diagnostics/emulator-accel-check.txt 2>/dev/null || true
+          cp "$RUNNER_TEMP/emulator.pid" freepi_diagnostics/emulator.pid 2>/dev/null || true
+          cp "$RUNNER_TEMP/emu-smoke.png" freepi_diagnostics/emu-smoke.png 2>/dev/null || true
+
+          if command -v adb >/dev/null 2>&1 && adb get-state >/dev/null 2>&1; then
+            adb devices -l > freepi_diagnostics/adb-devices.txt 2>&1 || true
+            adb shell getprop sys.boot_completed > freepi_diagnostics/emu-boot-completed.txt 2>&1 || true
+            adb shell wm size > freepi_diagnostics/emu-wm-size.txt 2>&1 || true
+            adb shell pm list packages > freepi_diagnostics/emu-packages.txt 2>&1 || true
+            adb logcat -d -t 500 > freepi_diagnostics/emu-logcat.txt 2>&1 || true
+            adb exec-out screencap -p > freepi_diagnostics/emu-final.png 2>/dev/null || true
+            timeout 90 adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/window_dump.xml freepi_diagnostics/emu-window_dump.xml >/dev/null 2>&1 || true
+          else
+            adb devices -l > freepi_diagnostics/adb-devices.txt 2>&1 || true
+          fi
+
+      - name: Save free-pi session cache
+        # Key memakai tag sesi yang sama dengan restore, jadi run berikutnya bisa
+        # me-restore sesi ini HANYA jika prompt memuat <freepi: SESSION_ID> yang
+        # sama. Sesi baru memakai tag new-*, sehingga cache sesi lama tidak ikut
+        # dipakai (dan sudah dihapus oleh langkah purge).
+        if: always() && inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.FREEPI_HOME }}
+          key: freepi-session-${{ env.FREEPI_CACHE_TAG }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Show remaining allowance
+        if: always() && inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        env:
+          FREEPI_TOKEN: ${{ secrets.FREEPI_TOKEN }}
+        run: node .github/free-pi/account.mjs || true
+
+      - name: Upload free-pi changes
+        if: always() && inputs.test_emulator_only != true && env.FREEPI_SKIP != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: freepi-output-${{ github.sha }}-${{ github.run_attempt }}
+          path: output_artifact/
+          retention-days: 14
+
+      - name: Upload free-pi recovery diagnostics
+        if: always() && env.FREEPI_SKIP != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: freepi-recovery-${{ github.sha }}-${{ github.run_attempt }}
+          path: freepi_diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+  verify:
+    name: Gradle Build & Plugin Smoke Check
+    needs: freepi-run
+    # verify dijalankan untuk workflow_dispatch (selalu) dan untuk push yang
+    # memuat marker <freepi> / <freepi: id>; untuk push tanpa marker, output
+    # should_verify=false sehingga verify ikut dilewati (tidak ada hasil agent
+    # untuk diterapkan).
+    if: inputs.test_emulator_only != true && (github.event_name != 'push' || needs.freepi-run.outputs.should_verify == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    env:
+      CI: "true"
+      FREEPI_SESSION_ID: ${{ needs.freepi-run.outputs.session_id }}
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download free-pi changes
+        uses: actions/download-artifact@v4
+        with:
+          name: freepi-output-${{ github.sha }}-${{ github.run_attempt }}
+          path: freepi_changes
+
+      - name: Apply free-pi changes to workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s "freepi_changes/deleted_files.txt" ]]; then
+            while IFS= read -r deleted; do
+              [[ -z "$deleted" ]] && continue
+              rm -rf -- "$deleted"
+              parent_dir="$(dirname -- "$deleted")"
+              while [[ -n "$parent_dir" && "$parent_dir" != "." && "$parent_dir" != "/" ]]; do
+                rmdir "$parent_dir" 2>/dev/null || break
+                parent_dir="$(dirname -- "$parent_dir")"
+              done
+            done < "freepi_changes/deleted_files.txt"
+          fi
+
+          rm -f freepi_changes/deleted_files.txt freepi_changes/ai-response-recap.txt
+          if [[ -n "$(ls -A freepi_changes 2>/dev/null || true)" ]]; then
+            cp -a freepi_changes/. .
+          fi
+          rm -rf freepi_changes
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-${{ env.ANDROID_COMPILE_SDK }} build-tools;${{ env.ANDROID_BUILD_TOOLS }}'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'settings.gradle.kts', '*/build.gradle.kts') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Verify CloudStream module layout
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -t modules < <(find src -mindepth 3 -maxdepth 3 -name 'build.gradle.kts' -print | sort)
+          if (( ${#modules[@]} == 0 )); then
+            echo "::error::Tidak ada modul CloudStream (src/<lang>/<ekstension>/build.gradle.kts) ditemukan."
+            exit 1
+          fi
+          echo "Modul CloudStream terdeteksi: ${#modules[@]}"
+          printf ' - %s\n' "${modules[@]}"
+
+          failed=0
+          for module_file in "${modules[@]}"; do
+            module_dir="$(dirname "$module_file")"
+            if [[ -z "$(find "$module_dir" -type f -name '*.kt' -print -quit)" ]]; then
+              echo "::error file=$module_file::Modul tanpa source Kotlin (*.kt)"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Gradle build (make + makePluginsJson)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon make makePluginsJson
+
+      - name: Smoke check artifacts (plugins.json & .cs3)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          if [[ -f repo.json ]]; then
+            jq -e . repo.json >/dev/null
+            echo "repo.json valid"
+          fi
+
+          if [[ ! -f build/plugins.json ]]; then
+            echo "::error::build/plugins.json tidak dihasilkan (task makePluginsJson gagal?)."
+            exit 1
+          fi
+          jq -e . build/plugins.json >/dev/null
+          echo "plugins.json valid, entri plugin: $(jq -r 'if type == "array" then length else ((.plugins // []) | length) end' build/plugins.json)"
+
+          mapfile -t cs3 < <(find src -type f -name '*.cs3' -path '*/build/*' -print | sort)
+          if (( ${#cs3[@]} == 0 )); then
+            echo "::error::Tidak ada file .cs3 yang dihasilkan build."
+            exit 1
+          fi
+          echo "File .cs3 dihasilkan: ${#cs3[@]}"
+          printf ' - %s\n' "${cs3[@]}"
+
+      - name: Tulis ringkasan job
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          {
+            echo "## free-pi CloudStream Run"
+            echo ""
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Java: \`$(java -version 2>&1 | head -n1)\`"
+            echo "- Modul CloudStream: \`$(find src -mindepth 3 -maxdepth 3 -name build.gradle.kts | wc -l)\`"
+            echo "- Source Kotlin: \`$(git ls-files '*.kt' | wc -l)\` file"
+            echo "- Log free-pi: artifact \`freepi-output-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT\`"
+            echo ""
+            echo "### Melanjutkan sesi free-pi"
+            echo ""
+            echo 'Untuk melanjutkan sesi ini di run berikutnya, tempel marker ini di prompt.md:'
+            echo ""
+            if [[ -n "${FREEPI_SESSION_ID:-}" ]]; then
+              printf '```\n<freepi: %s>\n```\n' "$FREEPI_SESSION_ID"
+            else
+              echo '_(Tidak ada session id — cek artifact freepi-recovery-* / ai-response-recap.txt)_'
+            fi
+            echo ""
+            echo "### Plugin yang dibangun"
+            echo '```'
+            find src -type f -name '*.cs3' -path '*/build/*' -printf '%f\n' 2>/dev/null | sort || echo "n/a"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

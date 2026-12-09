@@ -29,6 +29,11 @@ fun Project.cloudstream(configuration: CloudstreamExtension.() -> Unit) = extens
 fun Project.android(configuration: BaseExtension.() -> Unit) = extensions.getByName<BaseExtension>("android").configuration()
 
 subprojects {
+    // Hanya folder daun yang punya build.gradle.kts sendiri yang merupakan
+    // modul CloudStream. Project grup seperti ":id" / ":en" (dibuat otomatis
+    // oleh settings.gradle.kts) tidak diberi plugin apa pun.
+    if (!projectDir.resolve("build.gradle.kts").isFile) return@subprojects
+
     apply(plugin = "com.android.library")
     apply(plugin = "kotlin-android")
     apply(plugin = "com.lagradost.cloudstream3.gradle")

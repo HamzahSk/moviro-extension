@@ -1,11 +1,26 @@
 rootProject.name = "nonton-indo"
 
-File(rootDir, ".").eachDir { dir ->
-    if (dir.name != ".git" && dir.name != ".github" && dir.name != ".gradle" && File(dir, "build.gradle.kts").exists()) {
-        include(dir.name)
-    }
-}
+// Struktur project:
+//   src/<lang>/<ekstension>/build.gradle.kts
+//   contoh: src/id/anichin, src/en/arrow-tv, src/all/movie-box
+//
+// <lang>       : kode bahasa CloudStream ("id", "en", "all", ...)
+// <ekstension> : satu situs/provider, nama folder dinormalisasi
+//                (lowercase, kata dipisah "-")
+//
+// Setiap folder yang punya build.gradle.kts otomatis terdaftar sebagai modul
+// Gradle dengan path ":<lang>:<ekstension>", jadi menambah provider baru cukup
+// dengan menaruh foldernya di src/<lang>/<nama>.
+val pluginsRoot = file("src")
 
-fun File.eachDir(block: (File) -> Unit) {
-    listFiles()?.filter { it.isDirectory }?.forEach { block(it) }
-}
+pluginsRoot.listFiles()
+    ?.filter { it.isDirectory }
+    ?.sortedBy { it.name }
+    ?.forEach { langDir ->
+        langDir.listFiles()
+            ?.filter { it.isDirectory && File(it, "build.gradle.kts").isFile }
+            ?.sortedBy { it.name }
+            ?.forEach { extensionDir ->
+                include(":${langDir.name}:${extensionDir.name}")
+            }
+    }
