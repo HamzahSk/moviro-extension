@@ -21,6 +21,9 @@ pluginsRoot.listFiles()
             ?.filter { it.isDirectory && File(it, "build.gradle.kts").isFile }
             ?.sortedBy { it.name }
             ?.forEach { extensionDir ->
-                include(":${langDir.name}:${extensionDir.name}")
+                val modulePath = ":${langDir.name}:${extensionDir.name}"
+                include(modulePath)
+                // Folder modul ada di src/<lang>/<ekstension>, bukan di root.
+                project(modulePath).projectDir = extensionDir
             }
     }

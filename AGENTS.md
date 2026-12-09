@@ -35,6 +35,7 @@ src/id/ : anichin, animasu, anime-indo, bluray-ufr, ca3d, donghub, gfy-multimedx
           idlix, kuramanime, kuronime, layar-asia, lk21, movie-box, nekopoi, nimegami,
           oploverz, otakudesu, pahe, pusat-film, rebahin, semi-rebahin, sokuja, yunshan-id
 src/en/ : arrow-tv, hanime
+src/all/ : bilibili-tv
 ```
 
 ## Build & verifikasi (wajib sebelum selesai)
