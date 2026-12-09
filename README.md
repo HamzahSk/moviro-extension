@@ -69,6 +69,7 @@
 | <img src="https://www.google.com/s2/favicons?domain=server-1.layar.asia&sz=16" width="16" height="16"> LayarAsia | server-1.layar.asia | ✅ Stable |
 | <img src="https://www.google.com/s2/favicons?domain=tv9.nontondrama.my&sz=16" width="16" height="16"> LK21 | tv9.nontondrama.my | ✅ Stable |
 | <img src="https://www.google.com/s2/favicons?domain=themoviebox.org&sz=16" width="16" height="16"> MovieBox | themoviebox.org | ✅ Stable |
+| <img src="https://www.google.com/s2/favicons?domain=movy.sx&sz=16" width="16" height="16"> Movy | movy.sx | ✅ Stable |
 | <img src="https://www.google.com/s2/favicons?domain=pahe.ink&sz=16" width="16" height="16"> Pahe | pahe.ink | ⚠️ Development |
 | <img src="https://www.google.com/s2/favicons?domain=new1.pusatfilm21info.com&sz=16" width="16" height="16"> PusatFilm | new1.pusatfilm21info.com | ✅ Stable |
 | <img src="https://www.google.com/s2/favicons?domain=159.89.250.250&sz=16" width="16" height="16"> Rebahin | 159.89.250.250 | ⚠️ Development |
@@ -144,7 +145,8 @@ src/
 │   ├── arrow-tv/
 │   └── hanime/
 └── all/                        # plugin multi-bahasa
-    └── bilibili-tv/
+    ├── bilibili-tv/
+    └── movy/
 ```
 
 Aturan penamaan folder:

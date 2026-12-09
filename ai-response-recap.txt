@@ -1,40 +1,47 @@
-free-pi recovery result: success
-Model: free-pi/particle
-Attempts used: 1/4
-Resume turns: 0
-Session ID: freepi-48246639828-1-20261209T065049Z
+Freebuff recovery result: success
+Attempts used: 2/4
+Session: tmux/freebuff-ci
+Session ID: 2026-12-09T21-58-07.189Z
 Last status: completed
 
 Final response:
-All changes are complete and the build is green. Let me provide a summary of what was done.
+Extension Movy ditambahkan sebagai modul CloudStream 3 di src/all/movy (module :all:movy).
 
-## Ringkasan Perbaikan
+File baru:
+- src/all/movy/build.gradle.kts (language "all", tvTypes Movie/TvSeries/Anime/AnimeMovie)
+- src/all/movy/src/main/AndroidManifest.xml
+- src/all/movy/src/main/kotlin/com/moviro/Movy.kt
+- src/all/movy/src/main/kotlin/com/moviro/MovyDtos.kt
+- src/all/movy/src/main/kotlin/com/moviro/MovyExtractor.kt
+- src/all/movy/src/main/kotlin/com/moviro/MovyPlugin.kt
 
-Saya melakukan **inspeksi network menyeluruh via Chromium (headless) + curl** untuk memetakan alur API Bilibili.tv yang sebenarnya sebelum memperbaiki kode.
+Konversi dari folder movy/ (Aniyomi/keiyoushi) ke API CloudStream3:
+- Katalog: 9 baris main page (Trending, Popular/Latest/Top Rated Movie & TV, Popular/Latest Anime)
+  memakai db.wecollege.net, dengan pagination hasNext.
+- Search: /search/multi, hasil hanya movie/tv; mendukung paste URL movy.sx/movie/{id}
+  atau /tv/{id}.
+- Detail: movie dan TV (semua season + episode, poster, backdrop, plot, genre, skor,
+  status, runtime, IMDb, rekomendasi).
+- Playback: 18 lane Movy (miami, boise, nashville, chicago, vegas, reno, oakland,
+  seattle, phoenix, atlanta, portland, austin, dallas, munich, berlin, paris, delhi,
+  cancun). Miami + Boise dicoba lebih dulu, lalu batch 3 lane sampai ada sumber.
+- Protokol stream terbaru: seed -> /{lane}/sources -> payload mvm1 didekripsi di Kotlin
+  (port dari referensi mvm1 JS), bukan lagi bergantung pada enc-dec.app.
+- Subtitle: dari payload lane; fallback ke subtitles.vidy.st.
+- HLS master di-expand lewat M3u8Helper agar pilihan kualitas nyata; header
+  Referer/Origin movy.sx diteruskan ke CDN.
+- DTO memakai Jackson (sesuai dependency repo, bukan kotlinx.serialization).
 
-### Hasil inspeksi network
-- **OGV (anime/series)** — `playurl?ep_id=` mengembalikan DASH valid: `video[]` (video_resource) + `audio_resource[]` terpisah. Kualitas ≥720P terkunci untuk akun anonim (`url` kosong); yang bisa diputar: 480P/360P/240P/144P, masing-masing adalah fMP4 lengkap (~46MB) yang berhasil di-download (verifikasi `ftyp/moov`).
-- **Audio & video .m4s** terverifikasi bisa dimainkan terpisah, dan CloudStream menggabungkannya via `MergingMediaSource` (`audioTracks`).
-- **UGC (aid)** — `playurl?aid=` mengembalikan `10015001` "版权地区受限" (region lock) dari runner IP — **ini bukan bug ekstensi**, bahkan situs resminya pun error (errorCode di `__initialState`).
+Verifikasi:
+- ./gradlew --no-daemon make makePluginsJson -> BUILD SUCCESSFUL.
+  build/plugins.json valid (27 plugin, entri "movy" ada) dan src/all/movy/build/movy.cs3 dibuat.
+- Dekripsi mvm1 diuji byte-per-byte terhadap implementasi referensi JS memakai vektor
+  uji buatan: hasil decrypt identik.
+- DTO diuji langsung dengan respons API asli (trending, movie detail, TV detail,
+  season detail): field, tahun, IMDb, runtime, genre, dan jumlah episode terbaca benar.
+- README diperbarui (tabel plugin + struktur folder).
 
-### Bug sungguhan yang diperbaiki di `BilibiliTv.kt`
-1. **Search tidak menemukan OGV** — item search tipe `ogv_subject` membungkus musim di `seasons[]`, bukan `season_id` datar. Akibatnya `parseCard` membuangnya dan search hanya mengembalikan UGC yang region-locked. Sudah ditambahkan `expandCard()` untuk men-gepand setiap musim.
-2. **Header `Origin` & referer berisiko** memicu risk-control (412/-352). Browser tidak mengirim `Origin` saat panggil API — dihapus.
-3. **Prioritas AVC (H.264)** untuk kompatibilitas decoder Android (sebelumnya hanya `maxBy bandwidth` yang bisa memilih HEVC/AV1).
-4. **Audio selalu ambil bandwidth tertinggi** (sebelumnya mengikuti `audio_quality` yang justru mengarah ke audio terendah, mis. 480P→64K).
-
-### Perubahan lain (sesuai permintaan)
-- **`com/indo` → `com/moviro`** — seluruh 58 file `.kt` dipindah + `namespace` di `build.gradle.kts`.
-- **Docs diperbarui ke project Moviro** — README.md, AGENTS.md, nama `settings.gradle.kts` → `moviro-extension`, repo URL `https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/repo.json`.
-- **Tetap CloudStream3** — memakai API standar (`MainAPI`, `newExtractorLink`, `newAudioFile`, `audioTracks`), terverifikasi membangun 26 plugin termasuk `bilibili-tv`.
-
-### Verifikasi akhir
-- `./gradlew --offline --no-daemon make makePluginsJson` → **BUILD SUCCESSFUL** (26 plugin).
-- End-to-end terverifikasi: search "Rakshasa" kini mengembalikan OGV S2, load episode E1, `playurl` beri 480P AVC yang ter-download `HTTP 206` `ftyp`.
-
-```bash
-./gradlew --offline --no-daemon :all:bilibili-tv:make   # build satu modul
-./gradlew --offline --no-daemon make makePluginsJson    # build semua
-```
-
-Catatan: video UGC (uploader) tetap tidak bisa diputar dari negara yang dibatasi region — itu pembatasan server Bilibili, bukan bug ekstensi.
+Batasan: endpoint api.wecollege.net/seed mengembalikan Cloudflare 403 dari IP runner,
+sehingga resolusi stream end-to-end tidak bisa dijalankan di sini; logika protokol,
+katalog, DTO, dan subtitle sudah diverifikasi terpisah. Filter Aniyomi (Type/Sort/Genre/
+Provider) tidak punya padanan di API CloudStream3, jadi digantikan oleh kategori main page.
