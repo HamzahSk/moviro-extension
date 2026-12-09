@@ -1,14 +1,19 @@
-tolong sesuaikan format ekstension nya, kenapa ini gagal di import ke aplikasi. coba cek struktur dari repo ini
-https://raw.githubusercontent.com/ExtremeBoyGG/nonton-indo/builds/repo.json
+tolong perbaiki ulang extractor source stream dan parse sream pada ekstension bilibili tv itu masih eror
+
+lakukan inspect network devtools secara menyeluruh menggunakan chromium untuk hasil yang akurat
+
+pastikan stream benar benar berfungsi, bisa quality, source dll.
 
 
 
-lalu bandingkan dengan project yang sekarang ini
-https://github.com/HamzahSk/moviro-extension/blob/builds/repo.json
+lalu update docs menyesuaikan ke project ini, ekstension ini kan pengembangan untuk aplikasi moviro. 
+
+link nya
+https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/repo.json
 
 pastikan ekstension ini tetap support cloudstream3
 
-ubah nama di docs dan folder yang indo itu, karena ini kan multi yah jadi pake moviro ekstension untuk nama namanya
+ubah nama di docs dan folder yang /com/indo itu, karena ini kan multi yah jadi pake /com/moviro ekstension untuk nama namanya
 
 pastikan ekstension ini tetap support cloudstream3
 
