@@ -640,7 +640,7 @@ jobs:
           set -Eeuo pipefail
 
           echo "Repository: $GITHUB_WORKSPACE"
-          echo "Project: nonton-indo (CloudStream 3 extensions, Kotlin + Gradle)"
+          echo "Project: moviro (CloudStream 3 extensions, Kotlin + Gradle)"
           echo "Java: $(java -version 2>&1 | head -n1)"
           echo "Node: $(node --version) / npm: $(npm --version)"
           echo "Modul: $(find . -mindepth 2 -maxdepth 2 -name build.gradle.kts -not -path './.github/*' | wc -l) modul Kotlin"

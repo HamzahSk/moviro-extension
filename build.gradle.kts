@@ -47,7 +47,7 @@ subprojects {
     }
 
     android {
-        namespace = "com.indo"
+        namespace = "com.moviro"
         defaultConfig {
             minSdk = 21
             compileSdkVersion(33)

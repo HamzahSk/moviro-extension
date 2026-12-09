@@ -1,4 +1,4 @@
-# AGENTS.md — nonton-indo (CloudStream 3 extensions)
+# AGENTS.md — moviro-extension (CloudStream 3 extensions)
 
 Panduan untuk agent otomatis (workflow `.github/workflows/free-pi.yml` dan
 `freebuff.yml`). Baca ini sebelum mengubah apa pun.
@@ -13,9 +13,9 @@ Tidak ada `package.json`, tidak ada Playwright, tidak ada `src/index.js`.
 
 ```
 src/<lang>/<ekstension>/build.gradle.kts                     # metadata cloudstream
-src/<lang>/<ekstension>/src/main/kotlin/com/indo/<Ekstensi>.kt        # class : MainAPI()
-src/<lang>/<ekstension>/src/main/kotlin/com/indo/<Ekstensi>Plugin.kt  # @CloudstreamPlugin class : Plugin()
-build.gradle.kts                       # konfigurasi global semua subproject (namespace com.indo)
+src/<lang>/<ekstension>/src/main/kotlin/com/moviro/<Ekstensi>.kt        # class : MainAPI()
+src/<lang>/<ekstension>/src/main/kotlin/com/moviro/<Ekstensi>Plugin.kt  # @CloudstreamPlugin class : Plugin()
+build.gradle.kts                       # konfigurasi global semua subproject (namespace com.moviro)
 settings.gradle.kts                    # auto-include setiap src/<lang>/<ekstension>/build.gradle.kts
 repo.json                              # metadata repo plugin (nama deskripsi, pluginLists)
 ```
@@ -68,7 +68,7 @@ build-tools 33.0.2). `minSdk 21`, `compileSdk 33`, `targetSdk 33`.
    `<lang>` harus sama dengan folder induknya (`id`, `en`, atau `all`).
 2. Tambahkan `<Ekstensi>.kt` (`class <Ekstensi> : MainAPI()`) dan
    `<Ekstensi>Plugin.kt` dengan `@CloudstreamPlugin` + `registerMainAPI(...)`.
-3. Paket selalu `com.indo`, karena `namespace` global di `build.gradle.kts`.
+3. Paket selalu `com.moviro`, karena `namespace` global di `build.gradle.kts`.
 4. Jangan mengubah `settings.gradle.kts` (auto-discovery `src/<lang>/<ekstension>`)
    dan jangan menambah dependency baru tanpa alasan kuat — dependency bersama
    sudah ada: NiceHttp, jsoup, jackson-module-kotlin, khttp-android,

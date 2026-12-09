@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/ExtremeBoyGG/nonton-indo">
+  <a href="https://github.com/HamzahSk/moviro-extension">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://cdn-icons-png.flaticon.com/512/2920/2920297.png">
       <source media="(prefers-color-scheme: light)" srcset="https://cdn-icons-png.flaticon.com/512/3136/3136684.png">
@@ -7,18 +7,18 @@
     </picture>
   </a>
 
-  <h3 align="center">Nonton Indo</h3>
+  <h3 align="center">Moviro Extension</h3>
 
   <p align="center">
-    CloudStream 3 Extensions untuk Situs Streaming Indonesia
+    CloudStream 3 Extensions untuk Situs Streaming Indonesia & Multibahasa
     <br />
-    Nonton anime dan film favoritmu langsung dari CloudStream
+    Nonton anime dan film favoritmu langsung dari aplikasi Moviro / CloudStream
   </p>
 
   <p align="center">
-    <a href="https://github.com/ExtremeBoyGG/nonton-indo/issues">Report Bug</a>
+    <a href="https://github.com/HamzahSk/moviro-extension/issues">Report Bug</a>
     ·
-    <a href="https://github.com/ExtremeBoyGG/nonton-indo/issues">Request Situs</a>
+    <a href="https://github.com/HamzahSk/moviro-extension/issues">Request Situs</a>
   </p>
 </p>
 
@@ -26,7 +26,7 @@
 
 ## Tentang
 
-**Nonton Indo** adalah kumpulan plugin [CloudStream 3](https://github.com/recloudstream/cloudstream) untuk situs streaming populer di Indonesia. Plugin ini memungkinkan kamu menonton anime, film, dan drama langsung dari aplikasi CloudStream di Android.
+**Moviro Extension** adalah kumpulan plugin [CloudStream 3](https://github.com/recloudstream/cloudstream) untuk aplikasi **Moviro** dan situs streaming populer. Plugin ini memungkinkan kamu menonton anime, film, dan drama langsung dari aplikasi Moviro (yang berbasis CloudStream) di Android. Repo ini juga tetap 100% kompatibel dengan ekosistem CloudStream 3.
 
 ### Fitur
 
@@ -96,7 +96,7 @@
 3. Tambahkan URL repository berikut:
 
 ```
-https://raw.githubusercontent.com/ExtremeBoyGG/nonton-indo/builds/repo.json
+https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/repo.json
 ```
 
 4. Kembali ke halaman utama, plugin akan muncul di tab **Extensions**
@@ -115,8 +115,8 @@ https://raw.githubusercontent.com/ExtremeBoyGG/nonton-indo/builds/repo.json
 
 ```bash
 # Clone repository
-git clone https://github.com/ExtremeBoyGG/nonton-indo.git
-cd nonton-indo
+git clone https://github.com/HamzahSk/moviro-extension.git
+cd moviro-extension
 
 # Build semua plugin
 ./gradlew make makePluginsJson
@@ -135,7 +135,7 @@ src/
 ├── id/                         # plugin berbahasa Indonesia
 │   ├── anichin/
 │   │   ├── build.gradle.kts    # metadata cloudstream (language, tvTypes, iconUrl)
-│   │   └── src/main/kotlin/com/indo/
+│   │   └── src/main/kotlin/com/moviro/
 │   │       ├── Anichin.kt
 │   │       └── AnichinPlugin.kt
 │   ├── anime-indo/
@@ -143,7 +143,8 @@ src/
 ├── en/                         # plugin berbahasa Inggris
 │   ├── arrow-tv/
 │   └── hanime/
-└── all/                        # plugin multi-bahasa (bila ada)
+└── all/                        # plugin multi-bahasa
+    └── bilibili-tv/
 ```
 
 Aturan penamaan folder:
@@ -152,6 +153,8 @@ Aturan penamaan folder:
   (`id`, `en`, atau `all`), `<ekstension>` adalah nama situs yang dinormalisasi:
   huruf kecil dan kata dipisah tanda `-` (contoh `anime-indo`, `pusat-film`,
   `arrow-tv`, `ca3d`, `lk21`).
+- Paket Kotlin selalu `com.moviro` (sesuai `namespace` global di `build.gradle.kts`),
+  class provider `MainAPI` bernaung di paket tersebut.
 - Folder baru otomatis terdaftar sebagai modul Gradle lewat `settings.gradle.kts`,
   jadi tidak perlu mengedit file itu.
 
@@ -169,11 +172,12 @@ Kontribusi sangat diterima. Berikut cara berkontribusi:
 
 ### Menambah Plugin Baru
 
-1. Buat folder baru di root repository
+1. Buat folder `src/<lang>/<nama>` (misal `src/id/situs-baru`)
 2. Buat `build.gradle.kts` dengan konfigurasi plugin
-3. Buat class provider yang extends `MainAPI()`
+3. Buat class provider yang extends `MainAPI()` (paket `com.moviro`)
 4. Buat class plugin yang extends `Plugin()`
-5. Tambahkan plugin ke `settings.gradle.kts`
+5. Folder otomatis terdaftar sebagai modul Gradle lewat `settings.gradle.kts`
+   (auto-discovery `src/<lang>/<ekstension>`) — jangan mengedit file itu.
 
 Lihat contoh plugin yang sudah ada untuk referensi.
 
@@ -202,10 +206,10 @@ MIT License - lihat [LICENSE](LICENSE) untuk detail.
 
 ## Star History
 
-<a href="https://star-history.com/#ExtremeBoyGG/nonton-indo&Date">
+<a href="https://star-history.com/#HamzahSk/moviro-extension&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ExtremeBoyGG/nonton-indo&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=ExtremeBoyGG/nonton-indo&type=Date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=ExtremeBoyGG/nonton-indo&type=Date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=HamzahSk/moviro-extension&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=HamzahSk/moviro-extension&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=HamzahSk/moviro-extension&type=Date" />
   </picture>
 </a>

@@ -1,112 +1,40 @@
-Freebuff recovery result: success
-Attempts used: 2/4
-Session: tmux/freebuff-ci
-Session ID: 2026-12-09T04-45-00.696Z
+free-pi recovery result: success
+Model: free-pi/particle
+Attempts used: 1/4
+Resume turns: 0
+Session ID: freepi-48246639828-1-20261209T065049Z
 Last status: completed
 
 Final response:
-# Bilibili.tv — ekstensi CloudStream baru
+All changes are complete and the build is green. Let me provide a summary of what was done.
 
-## Modul
+## Ringkasan Perbaikan
 
-```
-src/all/bilibili-tv/build.gradle.kts                                   version = 1, language = "all"
-src/all/bilibili-tv/src/main/AndroidManifest.xml
-src/all/bilibili-tv/src/main/kotlin/com/indo/BilibiliTvPlugin.kt        @CloudstreamPlugin + registerMainAPI
-src/all/bilibili-tv/src/main/kotlin/com/indo/BilibiliTv.kt              MainAPI (home/search/load/loadLinks)
-```
+Saya melakukan **inspeksi network menyeluruh via Chromium (headless) + curl** untuk memetakan alur API Bilibili.tv yang sebenarnya sebelum memperbaiki kode.
 
-Bahasa folder `all`, locale API `id_ID`, paket `com.indo`, tanpa dependency baru.
-Semua request lewat `app.get(...)`; cookie `buvid3`/`buvid4` dari SPI di-set lewat
-header `Cookie` karena `api.bilibili.tv` beda domain dengan `api.bilibili.com`.
+### Hasil inspeksi network
+- **OGV (anime/series)** — `playurl?ep_id=` mengembalikan DASH valid: `video[]` (video_resource) + `audio_resource[]` terpisah. Kualitas ≥720P terkunci untuk akun anonim (`url` kosong); yang bisa diputar: 480P/360P/240P/144P, masing-masing adalah fMP4 lengkap (~46MB) yang berhasil di-download (verifikasi `ftyp/moov`).
+- **Audio & video .m4s** terverifikasi bisa dimainkan terpisah, dan CloudStream menggabungkannya via `MergingMediaSource` (`audioTracks`).
+- **UGC (aid)** — `playurl?aid=` mengembalikan `10015001` "版权地区受限" (region lock) dari runner IP — **ini bukan bug ekstensi**, bahkan situs resminya pun error (errorCode di `__initialState`).
 
-## Verifikasi build
+### Bug sungguhan yang diperbaiki di `BilibiliTv.kt`
+1. **Search tidak menemukan OGV** — item search tipe `ogv_subject` membungkus musim di `seasons[]`, bukan `season_id` datar. Akibatnya `parseCard` membuangnya dan search hanya mengembalikan UGC yang region-locked. Sudah ditambahkan `expandCard()` untuk men-gepand setiap musim.
+2. **Header `Origin` & referer berisiko** memicu risk-control (412/-352). Browser tidak mengirim `Origin` saat panggil API — dihapus.
+3. **Prioritas AVC (H.264)** untuk kompatibilitas decoder Android (sebelumnya hanya `maxBy bandwidth` yang bisa memilih HEVC/AV1).
+4. **Audio selalu ambil bandwidth tertinggi** (sebelumnya mengikuti `audio_quality` yang justru mengarah ke audio terendah, mis. 480P→64K).
 
-| Perintah | Hasil |
-|---|---|
-| `./gradlew --no-daemon :all:bilibili-tv:make` | BUILD SUCCESSFUL, `src/all/bilibili-tv/build/bilibili-tv.cs3` (35.699 byte) |
-| `./gradlew --no-daemon make makePluginsJson` | BUILD SUCCESSFUL, `build/plugins.json` valid berisi **26** plugin, termasuk `bilibili-tv` (language `all`, version 1, apiVersion 1) |
+### Perubahan lain (sesuai permintaan)
+- **`com/indo` → `com/moviro`** — seluruh 58 file `.kt` dipindah + `namespace` di `build.gradle.kts`.
+- **Docs diperbarui ke project Moviro** — README.md, AGENTS.md, nama `settings.gradle.kts` → `moviro-extension`, repo URL `https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/repo.json`.
+- **Tetap CloudStream3** — memakai API standar (`MainAPI`, `newExtractorLink`, `newAudioFile`, `audioTracks`), terverifikasi membangun 26 plugin termasuk `bilibili-tv`.
 
-Catatan lingkungan: Maven Central membalas **HTTP 429** untuk seluruh IP runner
-(`repo.maven.apache.org`), sehingga build bersih di runner ini hanya bisa jalan
-dengan init script mirror lokal di `/tmp/bili/mirror.gradle`
-(`https://maven-central.storage-download.googleapis.com/maven2/`). Ini murni
-masalah egress, bukan kode: kegagalan terjadi saat resolusi `:classpath`, sebelum
-modul mana pun dibaca.
+### Verifikasi akhir
+- `./gradlew --offline --no-daemon make makePluginsJson` → **BUILD SUCCESSFUL** (26 plugin).
+- End-to-end terverifikasi: search "Rakshasa" kini mengembalikan OGV S2, load episode E1, `playurl` beri 480P AVC yang ter-download `HTTP 206` `ftyp`.
 
-## Perbaikan infrastruktur (di luar modul)
-
-`settings.gradle.kts` meng-`include(":<lang>:<ekstension>")` tanpa menetapkan
-`projectDir`, sehingga Gradle mencari modul di `root/<lang>/<ekstension>`
-(tidak ada) dan **tidak satu pun** modul pernah dikonfigurasi — `./gradlew make`
-gagal dengan "task 'make' not found" bahkan untuk modul lama. Saya tambahkan dua
-baris agar auto-discovery `src/<lang>/<ekstension>` benar-benar bekerja:
-
-```kotlin
-val modulePath = ":${langDir.name}:${extensionDir.name}"
-include(modulePath)
-project(modulePath).projectDir = extensionDir
+```bash
+./gradlew --offline --no-daemon :all:bilibili-tv:make   # build satu modul
+./gradlew --offline --no-daemon make makePluginsJson    # build semua
 ```
 
-Tanpa ini syarat "seluruh repo hijau" tidak mungkin dipenuhi; perilaku
-auto-discovery tidak berubah.
-
-## Endpoint → field yang dipakai → status
-
-| Aksi | Endpoint | Field yang dipakai | Status |
-|---|---|---|---|
-| bootstrap sesi | `api.bilibili.com/x/frontend/finger/spi` | `data.b_3`, `data.b_4` | OK |
-| home | `v2/home/recommend?pn&ps` | `cards[].season_id/aid/card_type/title/cover/index_show/duration` | OK |
-| jelajah anime | `v2/anime/page?page_type=4&pn&ps&request_id` | `modules[].cards[]` (`season_id` number, `card_type` number, `styles[].text`) | OK |
-| search | `v2/search_v2?keyword&highlight=1&pn&ps&sort=0&duration_type=0` | `modules[].items[]` (`ogv_subject` punya `season_id`+`season_type`, `ugc` punya `aid`), `has_next` | OK |
-| detail series | `v2/ogv/play/season_info?season_id` | `season.title/vertical_cover/horizontal_cover/description/styles[].title/season_type/index_show/is_finished/player_date/first_episode` | OK |
-| daftar episode | `v2/ogv/play/episodes?season_id` | `sections[].episodes[].episode_id/title_display/long_title_display/cover/limit` (semua string kecuali `limit`) | OK |
-| playurl episode | `playurl?ep_id&qn` | `data.playurl.{quality,duration,video[].video_resource.{url,quality,height,bandwidth},video[].stream_info.desc_words,video[].audio_quality,audio_resource[].{url,quality,bandwidth}}` | OK (3 episode) |
-| info UGC | `v2/ugc/play/info?aid` | `archive.title/cover/desc/duration/uploader.name` | OK |
-| playurl UGC | `playurl?aid&qn=80&type=0&device=wap&tf=0` | `data.playurl.*` | **GAGAL dari runner**: `code 10015001` "版权地区受限" (region lock UGC Indonesia) untuk 25+ `aid` yang dicoba |
-| risk control | (semua endpoint) | HTML `412`, `code -352/-412/403/429` → refresh buvid sekali + retry sekali | Diimplementasikan; 412 transien terbukti terjadi dan pulih |
-
-`has_next`/`suggestions` tidak dipakai karena CloudStream hanya meminta satu
-halaman pencarian pada versi API ini.
-
-## Stream & kualitas
-
-- Satu `ExtractorLink` per kualitas video yang `url`-nya tidak kosong; kualitas
-  terkunci premium (`available:false`, mis. 720P/1080P untuk akun anonim)
-  dilewati.
-- DASH: audio (`audio_resource[]`) dipasang per link lewat
-  `ExtractorLink.audioTracks = listOf(newAudioFile(...))` — bukan link bisu.
-  Bila API mengirim `durl[]` (progresif), itu dipakai sebagai fallback.
-- Peta kualitas: 5→P144, 6→P240, 16→P360, 32→P480, 64/74→P720, 80/112/116→P1080,
-  120/125/126/127→P2160, sisanya `Qualities.Unknown`.
-
-## Link nyata yang diverifikasi
-
-HEAD/Range-GET (`-r 0-1023`) dengan `Referer: https://www.bilibili.tv/` + UA browser:
-
-| Episode | Season | Kualitas video (semua 206) | Audio |
-|---|---|---|---|
-| 342144 (E1) | 34695 | 480P, 360P, 240P, 144P | 192K 206 |
-| 13436346 | 2117053 | 480P, 360P, 240P, 144P | 192K 206 |
-| 13436492 | 2117053 | 480P, 360P, 240P, 144P | 192K 206 |
-
-**15 URL terverifikasi HTTP 206** (12 video + 3 audio) pada **3 episode berbeda**.
-UGC tidak bisa diuji karena `playurl` UGC diblokir region dari IP runner
-(`code 10015001`); `load()` UGC (metadata `archive`) tetap berfungsi dan
-`loadLinks` mengembalikan `false` tanpa crash untuk kasus itu.
-
-Risk control bilibili sempat membalas HTTP 412 berulang untuk `playurl` setelah
-banyak request dari IP yang sama; setelah jeda beberapa menit endpoint kembali
-normal (terbukti pada pengujian episode di tabel di atas). Retry-refresh cookie
-di kode menangani gejala yang sama untuk pengguna.
-
-## Dokumentasi
-
-- `README.md`: baris Bilibili.tv (bilibili.tv, ✅ Stable) di tabel Anime.
-- `AGENTS.md`: `src/all/ : bilibili-tv` pada daftar modul.
-
-## Data mentah
-
-Semua hasil scrape disimpan di `/tmp/bili/` (`oracle.json`, `search.json`,
-`home.json`, `media.json`, `episode.json`, `ep5.json`, `final.json`), **tidak**
-di repo. `bilibili-toolkit.js` tidak diubah.
+Catatan: video UGC (uploader) tetap tidak bisa diputar dari negara yang dibatasi region — itu pembatasan server Bilibili, bukan bug ekstensi.

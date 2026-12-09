@@ -1,4 +1,4 @@
-rootProject.name = "nonton-indo"
+rootProject.name = "moviro-extension"
 
 // Struktur project:
 //   src/<lang>/<ekstension>/build.gradle.kts
