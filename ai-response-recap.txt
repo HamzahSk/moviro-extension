@@ -1,19 +1,8 @@
-Codex recovery result: success
-Attempts used: 1/5
-Resume turns: 0
-Session ID: 01a25ea9-e20c-7ac3-a26f-60d95ad89bcd
-Last status: completed
+Codex recovery result: failed
+Attempts used: 5/5
+Resume turns: 4
+Session ID: 01a260a7-c89e-7461-889b-bf1dd8f61eda
+Last status: Codex reported turn.failed
 
 Final Codex response:
-Task `prompt.md` selesai: ekstraktor dipindahkan ke `lib`, dikonversi ke API CloudStream3, dideduplikasi, dan dihubungkan ke provider melalui Gradle.
-
-Verifikasi berhasil:
-
-- `make makePluginsJson` hijau.
-- 145 tes lulus.
-- 27 paket `.cs3` dan `plugins.json` valid; kelas library ikut terkemas.
-- Tidak ada referensi Aniyomi/Tachiyomi pada kode hasil konversi.
-
-Rincian migrasi: [lib/MIGRATION.md](/home/runner/work/moviro-extension/moviro-extension/lib/MIGRATION.md).
-
-Playback langsung seluruh host belum diuji.
+No final response was produced. See the codex-recovery diagnostic artifact.

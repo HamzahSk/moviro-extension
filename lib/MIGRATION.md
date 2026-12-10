@@ -122,3 +122,86 @@ keduanya mempunyai protokol berbeda (WebView/transcode Google dibanding player
 pihak ketiga dengan AES), sehingga bukan duplikat yang dapat dihapus.
 UPNShare dan Embed4Me juga tetap terpisah: key AES sama, tetapi bentuk ID, API,
 header referer dan konfigurasi CDN/token mereka berbeda.
+
+
+## Migrasi bahan source (Desember 2026)
+
+Inventaris seluruh bahan: [MIGRATION-INVENTORY.md](../MIGRATION-INVENTORY.md).
+Provider baru dan penggabungan Movy/RaghavAnime dicatat di [MIGRATION.md](../MIGRATION.md).
+Kode `source/` tetap sebagai bahan audit; hanya donation yang dibuang. Implementasi
+runtime baru memakai namespace `com.moviro.lib.*` dan tidak mempunyai entry point plugin.
+
+### Keputusan penggabungan
+
+| Sumber / keluarga host | Implementasi akhir dan kemampuan yang dipertahankan |
+| --- | --- |
+| MegaPlayCipher pada AniKoto, AniPM, AniSuge, AniWaves, NineAnime, TwoDHive, kedua Raghav | `megaplay/MegaPlay.kt`: satu AES/CBC decoder, key/IV dinamis per host + seed fallback; token HMAC CDN; URL lama dan domain alternatif tetap didukung adapter. |
+| MegaPlayResolver / MegaPlayHelper | Satu `megaplay.MegaPlayHelper`; basis aggregate mempunyai audio-aware master, varian kualitas, subtitle/header dan pilihan dub/sub; fallback master dari AniKoto dipertahankan. URL varian `../` dan `/` diselesaikan dengan URI, iframe playlist diabaikan. |
+| AniPM MegaPlayBackup | Memakai cipher bersama. Kebijakan ranking 720p/single-link dan dedup `seenLinks` tetap adapter AniPM karena bukan kebijakan semua provider. |
+| NineAnime MegaPlay/Vidmoly/Moon | Cipher memakai `megaplay`; migrasi CDN legacy dan parser iframe/plain player tetap pada `nineanime`, bukan ditimpa parser host lain. |
+| AniWaves echo/filemoon/myvidplay (standalone/aggregate) | `animehosts`: satu set adapter; WebView dibatasi semaphore, HLS dan MP4 dipertahankan. Filemoon modern pada `filemoonextractor` tetap berbeda protokol challenge API, sehingga tidak dibuang. |
+| AniSuge mapper dan Pahe redirector | `anisuge/AniSugeResolver.kt`; aggregate mengimpor implementasi yang sama. Payload sub/dub dan download per kualitas tetap ada. |
+| Kwik lokal AniSuge/Raghav dan library Kwik | `kwikextractor/KwikExtractor.kt`: parser Cloudflare/packed/HLS lama tetap prioritas; ditambah source plain dan form `_token`/redirect dengan retry 419. Registrasi mengarah pada satu kelas global. |
+| GoTaku API, crypto dan proxy | `gotaku`: file standalone/aggregate identik setelah normalisasi package, sehingga aggregate memakai dependency ini. Dekripsi manifest, segment bytes, proxy lokal dan header tetap ada. |
+| FlixCloud ReAnime/aggregate | `flixcloud/FlixDownload.kt`: download IP-bound, progress, signed token, ukuran/kualitas dan host balasan; implementasi aggregate mandiri menggantikan dependency balik ke ReAnimeApi. |
+| HDHub4u / JustPlay HDHub4uSources | `hdhub4u.HdhubSources` dan DTO `HdhubEntry`/`HdhubResolved`: file berbeda hanya penamaan dan domain Firebase; versi dengan Firebase + status-host fallback dipakai kedua pemanggil. Parser katalog masing-masing tetap ada. |
+| FirebaseDomainHelper identik | `remotedomains`: satu cache TTL dan fallback key `_url`/`_domain`. Varian helper berbeda pada aggregate/Multimovies/TwoDHive dipertahankan karena perilaku atau key cache berbeda. |
+| Movy source dan modul Movy yang sudah ada | `movy`: 18 lane lama tetap ada + Tampa/Orlando; retry 401/429/decrypt marker, eviksi seed, judul Jerman Berlin. `MovyCipher` menyimpan algoritme mvm1; DTO legacy playlist/map dan semua alias subtitle tidak diganti versi source yang lebih sempit. Duplikat resolver provider yang tidak dipakai dibuang. |
+
+Wrapper source lama yang masih diperlukan untuk memilih server tidak disatukan
+hanya karena nama host serupa: adapter MMFilemoon/Byse, Vidhawk, Kiwi, VCloud,
+GDFlix, proxy GoTaku/Senshi, serta DRM IPTV memiliki kontrak/protokol sendiri.
+Header, referer, cookie, subtitle, kualitas, audio, DRM dan server fallback tetap
+mengikuti sumber. Library tidak bergantung pada project provider.
+
+### Modul baru menurut pemakai
+
+| Provider / sumber | Library langsung |
+| --- | --- |
+| `AniChan` | `anichan` |
+| `AniHosts` | `anihosts` |
+| `AniKotoAnime` | `anikotoanime` |
+| `AniLight` | `anilight` |
+| `AniPM` | `anipm` |
+| `AniSuge` | `anisuge` |
+| `AniWaves` | `aniwaves` |
+| `Anidap` | `anidap` |
+| `AnimeInWeb` | `animeinweb` |
+| `AnimeTH` | `animeth` |
+| `AnimeWorldIndia` | `animeworldindia` |
+| `Anv` | `anv` |
+| `DamiTVProvider` | `damitv` |
+| `EliteStreams` | `elitestreams` |
+| `GoTaku` | `gotaku` |
+| `HDHub4u` | `hdhub4u` |
+| `HiCine` | `hicine` |
+| `JustPlay` | `justplay` |
+| `Kdesa` | `kdesa` |
+| `LIVETVProvider` | `livetv` |
+| `LiveTGTV + M3U PLAYER` | `livetgtv` |
+| `Multimovies` | `multimovies` |
+| `Nepu` | `nepu` |
+| `NetNaija` | `netnaija` |
+| `NetNaija-box` | `netnaijabox` |
+| `NineAnime` | `nineanime` |
+| `Play4u` | `play4u` |
+| `RaghavAnime` | `raghavanime` |
+| `RareAnimesIndia` | `rareanimesindia` |
+| `ReAnime` | `reanime` |
+| `TheMoviesFlix` | `themoviesflix` |
+| `Toonix` | `toonix` |
+| `TorrentsV1` | `torrentsv1` |
+| `TwoDHive` | `twodhive` |
+| `VegaMovies` | `vegamovies` |
+| `Xanime` | `xanime` |
+
+Dependency Material/AppCompat dipertahankan hanya bila UI settings/challenge memang
+menggunakannya. Gson memakai `compileOnly` (API/runtime CloudStream). Tidak ada
+wrapper atau Maven lokal asal yang dipakai. Library resources tetap dikemas secara
+transitif oleh root; setting XML provider LiveTV/NetNaija-box memakai resource plugin.
+`RuntimeConfig.kt` library LiveTV/Torrents menyimpan konfigurasi publik sebagai Kotlin
+agar ikut DEX; tidak bergantung pada output Java BuildConfig yang tidak dipaketkan task root.
+
+Unit test baru `megaplay` mencakup AES token, signature HMAC, varian HLS, URL bertanda
+tangan relatif dan iframe. Test `movy` membandingkan wire format dengan implementasi
+asal sebagai fixture oracle di source set test saja. Tidak ada kredensial pribadi.

@@ -1,5 +1,6 @@
 package com.moviro.lib.movy
 
+import kotlinx.coroutines.delay
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
 
@@ -50,6 +51,8 @@ object MovyExtractor {
         VideasyServer("Portland", "portland"),
         VideasyServer("Austin", "austin"),
         VideasyServer("Dallas", "dallas"),
+        VideasyServer("Tampa", "tampa"),
+        VideasyServer("Orlando", "orlando"),
         VideasyServer("Munich", "munich", language = "german", audioLabel = "German"),
         VideasyServer("Berlin", "berlin", audioLabel = "German"),
         VideasyServer("Paris", "paris", audioLabel = "French"),
@@ -80,7 +83,9 @@ object MovyExtractor {
         season: Int?,
         episode: Int?,
         totalSeasons: Int,
+        germanTitle: String? = null,
     ): MovyPayload? {
+        for (attempt in 0 until 5) {
         val seed = fetchSeed(tmdbId) ?: return null
         val isTv = mediaType == "tv"
 
@@ -95,17 +100,30 @@ object MovyExtractor {
             append("&tmdbId=").append(tmdbId)
             if (!imdbId.isNullOrBlank()) append("&imdbId=").append(imdbId)
             server.language?.let { append("&language=").append(it) }
+            if (server.path == "berlin" && !germanTitle.isNullOrBlank()) append("&altTitle=").append(doubleEncode(germanTitle))
             append("&enc=2")
             append("&seed=").append(seed)
         }
 
-        val encrypted = runCatching {
-            app.get(url, headers = apiHeaders).text
-        }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
-
-        val json = runCatching {
-            decryptSources(encrypted, seed, tmdbId.toString())
-        }.getOrNull() ?: return null
+        val response = try {
+            app.get(url, headers = apiHeaders, timeout = 30L)
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            if (attempt == 0) { delay(500); continue }
+            return null
+        }
+        if (response.code == 401 || response.code == 429) {
+            if (response.code == 429 || attempt >= 2) synchronized(seedCache) { seedCache.remove(tmdbId) }
+            delay(if (response.code == 429) 2500 else 250)
+            continue
+        }
+        if (response.code != 200) return null
+        val json = runCatching { MovyCipher.decrypt(response.text, seed, tmdbId.toString()) }.getOrNull()
+        if (json == null) {
+            if (attempt >= 1) synchronized(seedCache) { seedCache.remove(tmdbId) }
+            delay(250)
+            continue
+        }
 
         val parsed = tryParseJson<VideasyDecryptedResult>(json) ?: return null
 
@@ -129,6 +147,8 @@ object MovyExtractor {
         }.distinctBy { it.url }
 
         return MovyPayload(streams, subtitles)
+        }
+        return null
     }
 
     // ================================ Seed ================================
@@ -156,115 +176,6 @@ object MovyExtractor {
     }
 
     // ============================== Crypto ================================
-
-    private val MAGIC = byteArrayOf(109, 118, 109, 49) // "mvm1"
-
-    private fun decryptSources(payload: String, seed: String, mediaId: String): String {
-        val clean = payload.trim().trim('"').trim()
-        val data = b64Decode(clean)
-        val key = keystream(seed, mediaId.toIntOrNull() ?: 0, data.size)
-        for (i in data.indices) {
-            data[i] = (data[i].toInt() xor key[i].toInt()).toByte()
-        }
-        require(data.size >= MAGIC.size) { "Movy: short mvm1 payload" }
-        for (i in MAGIC.indices) {
-            require(data[i] == MAGIC[i]) { "Movy: mvm1 magic mismatch" }
-        }
-        return String(data, MAGIC.size, data.size - MAGIC.size, Charsets.UTF_8)
-    }
-
-    private fun initState(seed: String, mediaId: Int): KeystreamState {
-        var fnv = 0x811c9dc5L.toInt()
-        for (char in seed) {
-            fnv = (fnv xor char.code) * 0x1000193
-        }
-
-        var n = mix(mix(fnv) xor mix(mediaId xor 0x9e3779b9L.toInt()))
-        val s = IntArray(61)
-        val used = BooleanArray(61)
-        for (e in 0 until 8) {
-            val index = mod61(n)
-            n = Integer.rotateLeft(n + 0x9e3779b9L.toInt(), 7 + (7 and e))
-            s[index] = n xor mix(n)
-            used[index] = true
-            n = mix(n + index)
-        }
-        return KeystreamState(s, used, mix(0xa5a5a5a5L.toInt() xor n))
-    }
-
-    private class KeystreamState(
-        val s: IntArray,
-        val used: BooleanArray,
-        var acc: Int,
-    )
-
-    private fun keystream(seed: String, mediaId: Int, length: Int): ByteArray {
-        val state = initState(seed, mediaId)
-        val output = ByteArray(length)
-        var counter = 0
-        var index = 0
-
-        while (index < length) {
-            val slot = mod61(state.acc)
-            val negIn = if (state.used[slot]) -1 else 0
-            val r = state.s[slot]
-            val cc = 0x9e3779b9L.toInt() * (counter + 1)
-            val nn = r xor cc
-            var b = (state.acc xor nn) or (state.acc and nn and negIn)
-            b = Integer.rotateLeft(b + state.acc, slot and 31) xor
-                Integer.rotateLeft(state.acc, (slot * 7) and 31)
-            state.acc = mix(b + 0x9e3779b9L.toInt())
-            state.s[slot] = state.acc
-            state.used[slot] = true
-
-            val word = state.acc
-            counter++
-            output[index++] = ((word) and 0xFF).toByte()
-            if (index < length) output[index++] = ((word ushr 8) and 0xFF).toByte()
-            if (index < length) output[index++] = ((word ushr 16) and 0xFF).toByte()
-            if (index < length) output[index++] = ((word ushr 24) and 0xFF).toByte()
-        }
-        return output
-    }
-
-    private fun mix(value: Int): Int {
-        var e = value
-        e = e xor (e ushr 16)
-        e *= 0x85ebca6bL.toInt()
-        e = e xor (e ushr 13)
-        e *= 0xc2b2ae35L.toInt()
-        return e xor (e ushr 16)
-    }
-
-    private fun mod61(value: Int): Int = ((value.toLong() and 0xFFFFFFFFL) % 61).toInt()
-
-    private fun b64Decode(text: String): ByteArray {
-        val output = ByteArray(text.length * 3 / 4 + 3)
-        var written = 0
-        var buffer = 0
-        var bits = 0
-
-        for (char in text) {
-            val value = when {
-                char in 'A'..'Z' -> char.code - 65
-                char in 'a'..'z' -> char.code - 97 + 26
-                char in '0'..'9' -> char.code - 48 + 52
-                char == '+' || char == '-' -> 62
-                char == '/' || char == '_' -> 63
-                else -> -1
-            }
-            if (value < 0) continue
-
-            buffer = (buffer shl 6) or value
-            bits += 6
-            if (bits >= 8) {
-                bits -= 8
-                output[written++] = ((buffer ushr bits) and 0xFF).toByte()
-                buffer = buffer and ((1 shl bits) - 1)
-            }
-        }
-        return output.copyOf(written)
-    }
 
     // ============================ URL helpers =============================
 

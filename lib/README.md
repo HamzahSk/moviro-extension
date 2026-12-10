@@ -62,3 +62,25 @@ Sumber dan tes Aniyomi/Keiyoushi lama sudah dihapus setelah padanannya di
 `src/main` dan `src/test` diperiksa. Modul katalog/metadata, preferensi, dan gambar
 lama yang tidak dipakai provider maupun library Moviro juga sudah dihapus.
 Seluruh kode Kotlin library menggunakan paket `com.moviro.lib.*`.
+
+
+## Adapter hasil migrasi source
+
+Provider hasil migrasi memanggil kelas `*Playback` atau resolver khusus melalui
+library langsung yang tercantum di build.gradle.kts masing-masing. Katalog dan
+entry point plugin tetap di `src/`; model payload bersama ikut library agar tidak
+ada dependency library ke provider. Plugin meneruskan konteks ke resolver WebView
+(Miruro, LiveTV) dan preferensi NetNaija-box melalui constructor.
+
+MegaPlay dipakai melalui `com.moviro.lib.megaplay.MegaPlayHelper` dan
+`MegaPlayCipher`; AniKoto/AniSuge mengimpor alias `MegaPlayResolver`. Untuk host
+baru, pilih resolver bersama sebelum membuat parser lokal. Embed AniWaves ada di
+`animehosts`, FlixCloud di `flixcloud`, GoTaku di `gotaku`, dan HDHub4u di `hdhub4u`.
+Kwik global kini mempunyai `resolve(url, referer)` untuk alur form/download selain
+`ExtractorApi.getUrl(...)` dan `resolveStreams(...)` lama.
+
+Test tambahan:
+
+```bash
+./gradlew --no-daemon :lib:megaplay:testDebugUnitTest :lib:movy:testDebugUnitTest
+```

@@ -48,7 +48,7 @@ import java.util.Locale
 class Movy : MainAPI() {
     override var mainUrl = "https://movy.sx"
     override var name = "Movy"
-    override var lang = "en"
+    override var lang = "all"
     override val hasMainPage = true
     override val hasQuickSearch = true
     override val supportedTypes =
@@ -333,12 +333,12 @@ class Movy : MainAPI() {
     }
 
     private suspend fun fetchMovie(id: Int): MovieDetailDto? = runCatching {
-        app.get("$apiUrl/movie/$id?append_to_response=external_ids&language=en-US", headers = headers)
+        app.get("$apiUrl/movie/$id?append_to_response=external_ids,translations&language=en-US", headers = headers)
             .parsedSafe<MovieDetailDto>()
     }.getOrNull()
 
     private suspend fun fetchTv(id: Int): TvDetailDto? = runCatching {
-        app.get("$apiUrl/tv/$id?append_to_response=external_ids&language=en-US", headers = headers)
+        app.get("$apiUrl/tv/$id?append_to_response=external_ids,translations&language=en-US", headers = headers)
             .parsedSafe<TvDetailDto>()
     }.getOrNull()
 
@@ -389,12 +389,15 @@ class Movy : MainAPI() {
         }
         if (title.isBlank()) return false
 
+        val translations = if (mediaType == "movie") fetchMovie(id)?.translations else fetchTv(id)?.translations
+        val translated = translations?.translations?.firstOrNull { it.language == "de" }?.data
+        val germanTitle = (translated?.title ?: translated?.name)?.takeIf { it.isNotBlank() && it != title }
         val servers = MovyExtractor.VIDEASY_SERVERS
         val resolved = mutableListOf<Pair<VideasyServer, MovyExtractor.MovyPayload>>()
 
         // Miami + Boise first; then batches of three lanes until one answers.
         var start = 0
-        while (start < servers.size && resolved.isEmpty()) {
+        while (start < servers.size) {
             val batchSize = if (start == 0) 2 else 3
             val batch = servers.drop(start).take(batchSize)
             val results = coroutineScope {
@@ -411,6 +414,7 @@ class Movy : MainAPI() {
                                 season = season,
                                 episode = episode,
                                 totalSeasons = totalSeasons,
+                                germanTitle = germanTitle,
                             )
                         }.onFailure { Log.d(TAG, "${server.displayName} failed: $it") }.getOrNull()
                         server to payload

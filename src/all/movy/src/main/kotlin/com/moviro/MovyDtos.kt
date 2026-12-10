@@ -86,6 +86,7 @@ data class MovieDetailDto(
     val originalTitle: String? = null,
     @JsonProperty("external_ids")
     val externalIds: ExternalIdsDto? = null,
+    val translations: MovyTranslationsDto? = null,
     val tagline: String? = null,
     val homepage: String? = null,
     val runtime: Int? = null,
@@ -120,6 +121,7 @@ data class TvDetailDto(
     val originalName: String? = null,
     @JsonProperty("external_ids")
     val externalIds: ExternalIdsDto? = null,
+    val translations: MovyTranslationsDto? = null,
     val tagline: String? = null,
     val homepage: String? = null,
 )
@@ -156,3 +158,10 @@ data class EpisodeDto(
 )
 
 const val ANIMATION_GENRE_ID = 16
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class MovyTranslationsDto(val translations: List<MovyTranslationDto> = emptyList())
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class MovyTranslationDto(@JsonProperty("iso_639_1") val language: String? = null, val data: MovyTranslationDataDto? = null)
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class MovyTranslationDataDto(val title: String? = null, val name: String? = null)
