@@ -33,7 +33,7 @@ class RaghavAniNami : MainAPI() {
             ?: return null
 
         val epsText = try {
-            app.get("$mainUrl/api/episodes/$anilistId", headers = apiHeaders).textLarge
+            app.get("$mainUrl/api/episodes/$anilistId", headers = apiHeaders).text
         } catch (e: Exception) {
             return null
         }

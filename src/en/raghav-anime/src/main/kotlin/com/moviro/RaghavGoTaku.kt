@@ -1,7 +1,8 @@
 package com.moviro
 
-import com.moviro.lib.gotaku.*
-import com.moviro.lib.raghavanime.*
+import com.moviro.lib.gotaku.GoTakuApi
+import com.moviro.lib.raghavanime.GoTakuEpisodeData
+import com.moviro.lib.raghavanime.RaghavGoTakuPlayback
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.lagradost.cloudstream3.*
