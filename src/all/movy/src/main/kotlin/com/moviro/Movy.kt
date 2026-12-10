@@ -34,6 +34,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
+import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -128,10 +129,7 @@ class Movy : MainAPI() {
     }
 
     private suspend fun searchUrl(url: String): List<SearchResponse> {
-        val path = url.substringAfter("movy.sx", "").trim('/')
-        val match = Regex("""^(movie|tv)/(\d+)""").find(path) ?: return emptyList()
-        val type = match.groupValues[1]
-        val id = match.groupValues[2].toIntOrNull() ?: return emptyList()
+        val (type, id) = parseMediaUrl(url) ?: return emptyList()
 
         val item = if (type == "movie") {
             val detail = fetchMovie(id) ?: return emptyList()
@@ -165,7 +163,7 @@ class Movy : MainAPI() {
         if (id <= 0) return null
         val type = mediaType ?: defaultType ?: if (title != null) "movie" else "tv"
         if (type != "movie" && type != "tv") return null
-        val url = "$type/$id"
+        val url = fixUrl("/$type/$id")
         val score = voteAverage?.takeIf { it > 0.0 }?.let { Score.from10(it) }
 
         return when {
@@ -219,10 +217,16 @@ class Movy : MainAPI() {
 
     // ================================ Load ================================
 
+    // CloudStream passes absolute search URLs; older saved entries may be relative.
+    private fun parseMediaUrl(url: String): Pair<String, Int>? {
+        val path = runCatching { URI(url).path }.getOrNull()?.trim('/') ?: return null
+        val match = Regex("""^(movie|tv)/(\d+)(?:/|$)""").find(path) ?: return null
+        val id = match.groupValues[2].toIntOrNull()?.takeIf { it > 0 } ?: return null
+        return match.groupValues[1] to id
+    }
+
     override suspend fun load(url: String): LoadResponse? {
-        val parts = url.trim('/').split('/')
-        val type = parts.getOrNull(0) ?: return null
-        val id = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        val (type, id) = parseMediaUrl(url) ?: return null
 
         return when (type) {
             "movie" -> loadMovie(id)
@@ -238,7 +242,7 @@ class Movy : MainAPI() {
         val type = if (isAnimeDetail(movie.countries, movie.genres)) TvType.AnimeMovie else TvType.Movie
         val recommendations = loadRecommendations("movie", id)
 
-        return newMovieLoadResponse(movie.title, "movie/$id", type, data) {
+        return newMovieLoadResponse(movie.title, fixUrl("/movie/$id"), type, data) {
             this.posterUrl = movie.posterPath?.let { "https://image.tmdb.org/t/p/w500$it" }
             this.backgroundPosterUrl = movie.backdropPath?.let { "https://image.tmdb.org/t/p/w1280$it" }
             this.year = movie.releaseDate?.take(4)?.toIntOrNull()
@@ -298,7 +302,7 @@ class Movy : MainAPI() {
 
         val recommendations = loadRecommendations("tv", id)
 
-        return newTvSeriesLoadResponse(tv.name, "tv/$id", type, episodes) {
+        return newTvSeriesLoadResponse(tv.name, fixUrl("/tv/$id"), type, episodes) {
             this.posterUrl = tv.posterPath?.let { "https://image.tmdb.org/t/p/w500$it" }
             this.backgroundPosterUrl = tv.backdropPath?.let { "https://image.tmdb.org/t/p/w1280$it" }
             this.year = tv.firstAirDate?.take(4)?.toIntOrNull()
