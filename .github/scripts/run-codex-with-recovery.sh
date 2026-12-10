@@ -219,7 +219,7 @@ for (( attempt = 1; attempt <= max_attempts; attempt++ )); do
   last_message_file="$state_dir/last-message-${run_label}-${attempt}.txt"
   rm -f "$last_message_file"
 
-  recovery_prompt="The previous Codex execution did not finish successfully. Continue the original task in this same session from the current workspace state. Inspect the transcript and existing edits first. Do not restart completed work, duplicate changes, or revert correct progress. Finish only the remaining work and run appropriate verification. If some content or operation was blocked by a safety/content policy, do not bypass the policy; continue the allowed parts and use a safe, compliant alternative. If the task is already complete, verify it and return the final summary. Previous failure: ${last_failure:-workflow interruption or restored session}."
+  recovery_prompt="The previous Codex execution did not finish successfully. Continue the original task in this same session from the current workspace state. Inspect the transcript and existing edits first. Do not restart completed work, duplicate changes, or revert correct progress. Finish only the remaining work and run appropriate verification. If some content or operation was blocked by a safety/content policy, do not bypass the policy; continue the allowed parts and use a safe, compliant alternative. If the task is already complete, verify it and return the final summary. Previous failure: ${last_failure:-workflow interruption or restored session}. Read the current task instructions from this file before continuing: $prompt_file. These instructions may contain an updated task for this resumed session."
 
   if [[ -n "$session_id" ]]; then
     mode="resume session $session_id"

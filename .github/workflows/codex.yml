@@ -1,0 +1,601 @@
+name: Codex CloudStream Developer
+run-name: codex · ${{ github.event_name == 'push' && 'prompt.md' || 'manual' }}
+
+# Auto-runs only when prompt.md contains the activation tag:
+#   <codex>                  -> start a new Codex session
+#   <codex: SESSION_ID>      -> resume exactly that Codex session (copy the id from
+#                               the run summary of the previous run)
+# Manual workflow_dispatch selalu berjalan; input prompt opsional mengesampingkan prompt.md.
+# Secret yang diperlukan: AGENTROUTER_API_KEY.
+# Alur: precheck -> Codex + retry/resume/checkpoint -> Gradle make + makePluginsJson.
+# Hasil: perubahan source, recap/diagnostik sesi, dan artifact plugin .cs3 + plugins.json.
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: Prompt override (kosong = pakai prompt.md)
+        required: false
+        default: ""
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - "prompt.md"
+
+concurrency:
+  group: codex-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  ANDROID_COMPILE_SDK: "33"
+  ANDROID_BUILD_TOOLS: "33.0.2"
+  CI: "true"
+  CODEX_CLI_VERSION: "0.166.0"
+  CODEX_MAX_ATTEMPTS: "5"
+  CODEX_ATTEMPT_TIMEOUT_MINUTES: "45"
+  CODEX_RETRY_BASE_SECONDS: "15"
+  CODEX_RETRY_MAX_SECONDS: "120"
+
+jobs:
+  precheck:
+    name: prompt.md activation tags
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      codex_enabled: ${{ steps.tags.outputs.codex_enabled }}
+      codex_session_id: ${{ steps.tags.outputs.codex_session_id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: "Detect <codex> / <codex: session_id> tag in prompt.md"
+        id: tags
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ ! -f prompt.md ]]; then
+            {
+              echo "codex_enabled=false"
+              echo "codex_session_id="
+            } >> "$GITHUB_OUTPUT"
+            echo "::warning::prompt.md is missing; codex-run will be skipped."
+            exit 0
+          fi
+
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          text = pathlib.Path("prompt.md").read_text(encoding="utf-8", errors="replace")
+          PLACEHOLDERS = {
+              "id", "ids", "session", "sessionid", "session_id", "session-id",
+              "your_session_id", "your-session-id", "xxx", "xxxx", "todo", "...",
+          }
+
+          def parse(tool):
+              rx = re.compile(r"<" + tool + r"\s*(?::\s*([^<>\n]+?))?\s*>", re.I)
+              ids = []
+              for match in rx.finditer(text):
+                  value = (match.group(1) or "").strip()
+                  if not value:
+                      continue
+                  if value.lower().replace("-", "_") in PLACEHOLDERS:
+                      continue
+                  if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value):
+                      ids.append(value)
+              return rx.search(text) is not None, (ids[-1] if ids else "")
+
+          enabled, session_id = parse("codex")
+          print(f"codex_enabled={'true' if enabled else 'false'}")
+          print(f"codex_session_id={session_id}")
+          print(
+              f"::notice::codex tag found: {enabled} · "
+              f"session: {session_id or 'new session'}",
+              file=sys.stderr,
+          )
+          PY
+
+      - name: Show activation result
+        if: always()
+        shell: bash
+        env:
+          CODEX_ENABLED: ${{ steps.tags.outputs.codex_enabled }}
+          CODEX_SESSION_ID: ${{ steps.tags.outputs.codex_session_id }}
+        run: |
+          set -Eeuo pipefail
+          {
+            echo "### codex activation"
+            echo
+            echo "| item | value |"
+            echo "| --- | --- |"
+            echo "| trigger | \`${{ github.event_name }}\` |"
+            echo "| \`<codex>\` or \`<codex: session_id>\` in prompt.md | \`${CODEX_ENABLED:-unknown}\` |"
+            echo "| resume session | \`${CODEX_SESSION_ID:-new session}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  codex-run:
+    needs: precheck
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      needs.precheck.outputs.codex_enabled == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+
+    env:
+      AGENTROUTER_API_KEY: ${{ secrets.AGENTROUTER_API_KEY }}
+      CODEX_BASE_SHA: ${{ github.sha }}
+      CODEX_RESUME_SESSION_ID: ${{ needs.precheck.outputs.codex_session_id }}
+      CODEX_BASE_PROMPT: >-
+        Baca prompt.md di root repository, lalu lakukan task yang diminta.
+
+    steps:
+      - name: Initialize runner temp paths
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          echo "CODEX_HOME=$RUNNER_TEMP/codex-home" >> "$GITHUB_ENV"
+          echo "CODEX_RECOVERY_DIR=$RUNNER_TEMP/codex-recovery" >> "$GITHUB_ENV"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve session scope and cache key
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ ! -f "prompt.md" ]]; then
+            echo "::error::prompt.md not found in repository root"
+            exit 1
+          fi
+          PROMPT_HASH="$(sha256sum prompt.md | awk '{print $1}')"
+
+          # Sesi baru tidak mengambil cache sesi lain. Resume hanya lewat ID eksplisit.
+          if [[ -n "${CODEX_RESUME_SESSION_ID:-}" ]]; then
+            scope="session-${CODEX_RESUME_SESSION_ID}"
+            mode="resume <codex: ${CODEX_RESUME_SESSION_ID}>"
+          else
+            scope="new-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            mode="new session for this prompt"
+          fi
+
+          {
+            echo "CODEX_PROMPT_HASH=$PROMPT_HASH"
+            echo "CODEX_SESSION_SCOPE=$scope"
+            echo "CODEX_HOME_CACHE_KEY=codex-session-${scope}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          } >> "$GITHUB_ENV"
+
+          echo "Prompt hash: $PROMPT_HASH"
+          echo "Session scope: $scope ($mode)"
+
+      - name: Restore Codex session cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CODEX_HOME }}
+          key: ${{ env.CODEX_HOME_CACHE_KEY }}
+          restore-keys: |
+            codex-session-${{ env.CODEX_SESSION_SCOPE }}-
+
+      - name: Prepare active session
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$CODEX_HOME/sessions" "$CODEX_HOME/recovery-checkpoint"
+          if [[ -n "${CODEX_RESUME_SESSION_ID:-}" ]]; then
+            printf '%s\n' "$CODEX_RESUME_SESSION_ID" > "$CODEX_HOME/recovery-checkpoint/session-id.txt"
+          fi
+
+      - name: Restore worktree checkpoint
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          checkpoint_dir="$CODEX_HOME/recovery-checkpoint"
+
+          # Patch & file untracked dari run sebelumnya bisa di-restore. Kalau
+          # dasarnya commit yang sama dengan sekarang -> restore penuh dan
+          # ketat (gagal bila tidak bisa apply). Lintas run (commit baru,
+          # mis. resume <codex: id>) -> coba apply bertoleran: kalau patch
+          # tidak bisa diterapkan, dilewati dengan warning, jangan gagalkan
+          # job (sesi tetap dilanjutkan lewat transcript).
+          checkpoint_base=""
+          if [[ -s "$checkpoint_dir/base-sha.txt" ]]; then
+            checkpoint_base="$(<"$checkpoint_dir/base-sha.txt")"
+          fi
+          same_commit="no"
+          if [[ -n "$checkpoint_base" && "$checkpoint_base" == "$GITHUB_SHA" ]]; then
+            same_commit="yes"
+          fi
+
+          if [[ -s "$checkpoint_dir/worktree.patch" ]]; then
+            if [[ "$same_commit" == "yes" ]]; then
+              git apply --check --binary "$checkpoint_dir/worktree.patch"
+              git apply --binary "$checkpoint_dir/worktree.patch"
+              echo "Restored tracked-file progress (same commit $GITHUB_SHA)."
+            else
+              if git apply --check --binary "$checkpoint_dir/worktree.patch" 2>/dev/null; then
+                git apply --binary "$checkpoint_dir/worktree.patch"
+                echo "Restored tracked-file progress dari $checkpoint_base (lintas run)."
+              else
+                echo "::warning::Patch checkpoint dari $checkpoint_base tidak bisa diterapkan ke $GITHUB_SHA; progress file tracked dilewati. Sesi tetap dilanjutkan lewat transcript."
+              fi
+            fi
+          fi
+
+          if [[ -s "$checkpoint_dir/untracked-files.tar.gz" ]]; then
+            if [[ "$same_commit" == "yes" ]]; then
+              tar -xzf "$checkpoint_dir/untracked-files.tar.gz"
+              echo "Restored untracked-file progress."
+            else
+              restore_tmp="$RUNNER_TEMP/untracked-restore"
+              rm -rf "$restore_tmp"
+              mkdir -p "$restore_tmp"
+              tar -xzf "$checkpoint_dir/untracked-files.tar.gz" -C "$restore_tmp"
+              while IFS= read -r -d '' relpath; do
+                rel="${relpath#./}"
+                # Jangan menimpa file yang sekarang sudah tracked dengan isi
+                # berbeda (mungkin sudah dimodifikasi/commit oleh user).
+                if git ls-files --error-unmatch -- "$rel" >/dev/null 2>&1; then
+                  if [[ ! -f "$rel" ]] || ! cmp -s "$restore_tmp/$relpath" "$rel"; then
+                    echo "::warning::Lewati restore '$rel': sekarang tracked dengan isi berbeda."
+                    continue
+                  fi
+                fi
+                mkdir -p "$(dirname "$rel")"
+                cp -a "$restore_tmp/$relpath" "$rel"
+              done < <(cd "$restore_tmp" && find . -type f -print0)
+              echo "Restored untracked-file progress (lintas run, tanpa menimpa file tracked)."
+            fi
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: temurin
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-${{ env.ANDROID_COMPILE_SDK }} build-tools;${{ env.ANDROID_BUILD_TOOLS }}'
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Codex CLI
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for attempt in 1 2 3; do
+            if timeout 5m npm install --global "@openai/codex@$CODEX_CLI_VERSION"; then
+              exit 0
+            fi
+            if (( attempt < 3 )); then
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Unable to install Codex CLI after three attempts"
+          exit 1
+
+      - name: Configure Codex
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          if [[ -z "${AGENTROUTER_API_KEY:-}" ]]; then
+            echo "::error::Repository secret AGENTROUTER_API_KEY is required"
+            exit 1
+          fi
+
+          mkdir -p "$CODEX_HOME"
+
+          cat > "$CODEX_HOME/config.toml" <<'EOF'
+          model = "gpt-6.2-sol"
+          model_reasoning_effort = "medium"
+          model_provider = "agentrouter"
+
+          [model_providers.agentrouter]
+          name = "AgentRouter"
+          base_url = "https://rocckyai.rockyyrec.workers.dev/v1"
+          wire_api = "responses"
+          env_key = "AGENTROUTER_API_KEY"
+          request_max_retries = 6
+          stream_max_retries = 10
+          stream_idle_timeout_ms = 300000
+          EOF
+
+      - name: Check Codex recovery support
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          codex --version
+          codex exec resume --help >/dev/null
+
+      - name: Install shared skills for Codex
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Skills are kept in .github/skills/<name>/SKILL.md (see
+          # .github/skills/README.md). Codex scans .agents/skills in the working
+          # tree; copy into CODEX_HOME (user scope) instead so it never
+          # pollutes repository changes.
+          if [ -d .github/skills ]; then
+            mkdir -p "$CODEX_HOME/skills"
+            for skill_dir in .github/skills/*/; do
+              [ -f "${skill_dir}SKILL.md" ] || continue
+              cp -a "$skill_dir" "$CODEX_HOME/skills/"
+              echo "Installed skill: $(basename "$skill_dir")"
+            done
+            ls -1 "$CODEX_HOME/skills"
+          fi
+
+      - name: Run Codex with session recovery
+        shell: bash
+        env:
+          PROMPT_OVERRIDE: ${{ inputs.prompt }}
+        run: |
+          set -Eeuo pipefail
+          echo "Workspace: $GITHUB_WORKSPACE"
+          echo "Active prompt hash: $CODEX_PROMPT_HASH"
+
+          # Simpan override di runner temp, tanpa mengubah prompt.md atau marker user.
+          task_prompt="$RUNNER_TEMP/codex-task.md"
+          if [[ -n "${PROMPT_OVERRIDE:-}" ]]; then
+            printf '%s\n' "$PROMPT_OVERRIDE" > "$task_prompt"
+          else
+            printf '%s\n' "$CODEX_BASE_PROMPT" > "$task_prompt"
+          fi
+          bash .github/scripts/run-codex-with-recovery.sh "$task_prompt"
+
+      - name: Report resume session
+        id: session
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          session_id=""
+          if [[ -s "$CODEX_HOME/recovery-checkpoint/session-id.txt" ]]; then
+            session_id="$(<"$CODEX_HOME/recovery-checkpoint/session-id.txt")"
+          elif [[ -n "${CODEX_RESUME_SESSION_ID:-}" ]]; then
+            session_id="$CODEX_RESUME_SESSION_ID"
+          fi
+
+          if [[ -n "$session_id" ]]; then
+            mkdir -p "$CODEX_RECOVERY_DIR"
+            printf '<codex: %s>\n' "$session_id" > "$CODEX_RECOVERY_DIR/session-tag.txt"
+            {
+              echo "### Resume this Codex session"
+              echo
+              echo 'Copy this tag into `prompt.md` to continue the same session on the next run:'
+              echo
+              echo '````'
+              echo "<codex: $session_id>"
+              echo '````'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Resume tag: <codex: $session_id>"
+            echo "session_id=$session_id" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No Codex session id was captured."
+            {
+              echo "### Resume this Codex session"
+              echo
+              echo '_No session id was captured. See the codex-recovery artifact._'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Collect changed files and recovery diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$CODEX_HOME"
+          git add -A -- . ":(exclude)ai-response-recap.txt"
+
+          mkdir -p output_artifact codex_diagnostics
+          cp ai-response-recap.txt output_artifact/ 2>/dev/null || true
+          : > output_artifact/deleted_files.txt
+
+          while IFS= read -r -d '' file; do
+            if [[ -e "$file" || -L "$file" ]]; then
+              mkdir -p "output_artifact/$(dirname "$file")"
+              cp -a "$file" "output_artifact/$file"
+            else
+              printf '%s\n' "$file" >> output_artifact/deleted_files.txt
+            fi
+          done < <(git diff --cached --name-only -z)
+
+          if [[ -d "$CODEX_RECOVERY_DIR" ]]; then
+            cp -a "$CODEX_RECOVERY_DIR/." codex_diagnostics/
+          fi
+
+          if [[ -d "$CODEX_HOME/sessions" ]]; then
+            mkdir -p codex_diagnostics/sessions
+            cp -a "$CODEX_HOME/sessions/." codex_diagnostics/sessions/
+          fi
+
+          if [[ -d "$CODEX_HOME/recovery-checkpoint" ]]; then
+            mkdir -p codex_diagnostics/recovery-checkpoint
+            cp -a "$CODEX_HOME/recovery-checkpoint/." codex_diagnostics/recovery-checkpoint/
+          fi
+
+      - name: Save Codex session cache
+        if: always() && steps.session.outputs.session_id != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CODEX_HOME }}
+          key: codex-session-session-${{ steps.session.outputs.session_id }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload Codex changes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-output-${{ github.sha }}-${{ github.run_attempt }}
+          path: output_artifact/
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Upload Codex recovery diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-recovery-${{ github.sha }}-${{ github.run_attempt }}
+          path: codex_diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+  verify:
+    name: Gradle Build & Plugin Smoke Check
+    needs: codex-run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    env:
+      CI: "true"
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download Codex changes
+        uses: actions/download-artifact@v4
+        with:
+          name: codex-output-${{ github.sha }}-${{ github.run_attempt }}
+          path: codex_changes
+
+      - name: Apply Codex changes to workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -s "codex_changes/deleted_files.txt" ]]; then
+            while IFS= read -r deleted; do
+              [[ -z "$deleted" ]] && continue
+              rm -rf -- "$deleted"
+              parent_dir="$(dirname -- "$deleted")"
+              while [[ -n "$parent_dir" && "$parent_dir" != "." && "$parent_dir" != "/" ]]; do
+                rmdir "$parent_dir" 2>/dev/null || break
+                parent_dir="$(dirname -- "$parent_dir")"
+              done
+            done < "codex_changes/deleted_files.txt"
+          fi
+
+          rm -f codex_changes/deleted_files.txt codex_changes/ai-response-recap.txt
+          if [[ -n "$(ls -A codex_changes 2>/dev/null || true)" ]]; then
+            cp -a codex_changes/. .
+          fi
+          rm -rf codex_changes
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-${{ env.ANDROID_COMPILE_SDK }} build-tools;${{ env.ANDROID_BUILD_TOOLS }}'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify CloudStream module layout
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -t modules < <(find src -mindepth 3 -maxdepth 3 -name 'build.gradle.kts' -print | sort)
+          if (( ${#modules[@]} == 0 )); then
+            echo "::error::Tidak ada modul CloudStream (src/<lang>/<ekstension>/build.gradle.kts) ditemukan."
+            exit 1
+          fi
+          echo "Modul CloudStream terdeteksi: ${#modules[@]}"
+          printf ' - %s\n' "${modules[@]}"
+
+          failed=0
+          for module_file in "${modules[@]}"; do
+            module_dir="$(dirname "$module_file")"
+            if [[ -z "$(find "$module_dir" -type f -name '*.kt' -print -quit)" ]]; then
+              echo "::error file=$module_file::Modul tanpa source Kotlin (*.kt)"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Gradle build (make + makePluginsJson)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon make makePluginsJson
+
+      - name: Smoke check artifacts (plugins.json & .cs3)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          if [[ -f repo.json ]]; then
+            jq -e . repo.json >/dev/null
+            echo "repo.json valid"
+          fi
+
+          if [[ ! -f build/plugins.json ]]; then
+            echo "::error::build/plugins.json tidak dihasilkan (task makePluginsJson gagal?)."
+            exit 1
+          fi
+          jq -e 'type == "array" and length > 0' build/plugins.json >/dev/null
+          echo "plugins.json valid, entri plugin: $(jq length build/plugins.json)"
+
+          mapfile -t cs3 < <(find src -type f -name '*.cs3' -path '*/build/*' -print | sort)
+          if (( ${#cs3[@]} == 0 )); then
+            echo "::error::Tidak ada file .cs3 yang dihasilkan build."
+            exit 1
+          fi
+          while IFS= read -r -d '' module_file; do
+            module_dir="$(dirname "$module_file")"
+            if [[ -z "$(find "$module_dir/build" -type f -name '*.cs3' -print -quit)" ]]; then
+              echo "::error file=$module_file::Modul tidak menghasilkan .cs3"
+              exit 1
+            fi
+          done < <(find src -mindepth 3 -maxdepth 3 -name 'build.gradle.kts' -print0)
+          echo "File .cs3 dihasilkan: ${#cs3[@]}"
+          printf ' - %s\n' "${cs3[@]}"
+
+      - name: Upload CloudStream plugins
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-plugins-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            build/plugins.json
+            src/**/build/*.cs3
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Write build summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Codex CloudStream Build"
+            echo
+            echo "- Result: ${{ job.status }}"
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Build: make makePluginsJson (JDK 17 / Android SDK 33)"
+            echo
+            echo '```'
+            find src -type f -name '*.cs3' -path '*/build/*' -printf '%f\n' | sort
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

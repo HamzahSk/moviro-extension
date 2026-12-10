@@ -77,4 +77,4 @@ Repo ini adalah ekstensi **CloudStream 3** (Kotlin + Gradle). Saat ini ekstrakto
 - Extension tidak lagi menduplikasi ekstraktor; import dari `lib`.
 - Build hijau dan `build/plugins.json` valid.
 
-<freepi>
+<codex>
