@@ -1,80 +1,157 @@
-# Tugas: Pisahkan & konversi ekstraktor stream ke folder `lib` (format CloudStream3)
+# Tugas Codex: Migrasi seluruh ekstensi ke format CloudStream 3 Moviro
 
-Repo ini adalah ekstensi **CloudStream 3** (Kotlin + Gradle). Saat ini ekstraktor stream tersebar di dua tempat dengan format berbeda:
+Baca `AGENTS.md`, konfigurasi Gradle root, `lib/README.md`, dan
+`lib/MIGRATION.md` sebelum mengubah kode. Kerjakan migrasi sampai selesai,
+bukan hanya membuat rencana atau contoh satu provider.
 
-- `lib/*` — format **Aniyomi** (`package aniyomi.lib.*`, class `...Extractor(private val client: OkHttpClient)` dengan `videosFromUrl(...) -> List<Video>`).
-- `src/<lang>/<plugin>/*Extractors.kt` / `*Extractor.kt` — format **CloudStream3** (`ExtractorApi`, object resolver, callback `ExtractorLink`).
+## Tujuan dan cakupan
 
-## Tujuan
+Migrasikan seluruh ekstensi yang ada di folder `source/` ke struktur dan
+konvensi **CloudStream 3 Moviro** pada repo ini. Folder tersebut adalah bahan
+migrasi, bukan struktur modul final. Inventarisasi seluruh isinya terlebih
+ dahulu agar tidak ada provider, variasi bahasa, atau ekstraktor terlewat.
 
-1. Semua ekstraktor stream dipindah ke folder `lib`, agar bisa dipakai **global** oleh extension mana pun.
-2. Ekstraktor di `lib` dikonversi dari format Aniyomi ke format **CloudStream3**.
-3. Semua ekstraktor yang saat ini ada di extension (di `src/...`) juga dipindahkan ke `lib`.
-4. Jika ada ekstraktor yang sama (berdasarkan nama/host/domain), pertahankan versi **paling lengkap** (kualitas, subtitle, header, edge case, fallback), hapus duplikat yang lain.
-5. Build harus tetap hijau: `./gradlew --no-daemon make makePluginsJson`.
+- Provider final berada di `src/<lang>/<nama-provider>/`.
+- Semua ekstraktor stream dan resolver host yang dimigrasikan berada di
+  `lib/<modul>/`, dapat dipakai bersama oleh berbagai provider.
+- Hilangkan fitur donation dari bahan migrasi maupun hasil migrasinya.
+- Gabungkan ekstraktor yang sama menjadi implementasi terbaik yang menjaga
+  kemampuan masing-masing versi.
+- Pertahankan provider yang sudah ada dan kompatibilitas CloudStream 3.
 
-## Aturan
+Jangan mengubah `AGENTS.md` untuk membahas folder bahan migrasi. Tugas ini
+mengizinkan pembersihan komponen donation di `source/`, tetapi tidak
+mengizinkan penghapusan seluruh folder atau bahan migrasi lainnya.
 
-- Jangan menambah dependency baru kecuali sangat perlu; gunakan yang sudah ada (NiceHttp, jsoup, jackson, khttp, coroutines, rhino).
-- Jangan hapus fitur atau provider yang sudah ada.
-- Jangan mengubah `settings.gradle.kts` auto-discovery untuk `src/<lang>/<ekstension>`; jika `lib` perlu didaftarkan, tambahkan auto-discovery terpisah untuk `lib/<modul>` tanpa merusak yang lama.
-- Paket global tetap `com.moviro` (namespace). Untuk modul lib gunakan `com.moviro.lib.<nama>` agar tidak bentrok.
-- URL relatif selalu lewat `fixUrl(...)`.
-- Tangani `null` dengan `mapNotNull`; jangan lempar exception tanpa pesan jelas.
-- Jangan log token/kredensial, dan jangan scrape situs yang butuh login pribadi.
+## 1. Inventarisasi dan pemetaan
 
-## Rencana kerja
+1. Periksa status Git awal dan pertahankan perubahan pengguna yang sudah ada.
+2. Temukan seluruh modul, class provider, entry point plugin, metadata bahasa,
+   ekstraktor, resolver, aset runtime, dependency, dan komponen donation di
+   `source/`. Jangan mengandalkan daftar nama yang ditulis manual.
+3. Bandingkan dengan provider di `src/` dan library di `lib/` yang sudah ada.
+   Provider yang sama, misalnya Movy, harus digabungkan ke modul yang ada;
+   jangan membuat plugin duplikat hanya karena nama paket atau kapitalisasi berbeda.
+4. Catat pemetaan asal → modul tujuan dan status setiap provider dalam
+   `MIGRATION.md` di root. Untuk ekstraktor, perbarui `lib/MIGRATION.md`.
+   Sertakan alasan penggabungan, fitur yang dipertahankan, dan kendala nyata.
+5. Jika ada modul utilitas yang bukan provider, klasifikasikan berdasarkan
+   pemakaiannya; jangan menerbitkannya sebagai provider kosong.
 
-### A. Inventarisasi
+## 2. Format provider Moviro
 
-- Daftar semua file `*Extractor*.kt` dan `*Extractors.kt` di `src/` dan `lib/`.
-- Catat nama ekstraktor, host/domain, dan fiturnya (m3u8, mp4, subtitle, webview, dekripsi, PoW, dll).
+- Gunakan struktur `src/<lang>/<nama-ternormalisasi>/build.gradle.kts` serta
+  `src/main/kotlin/com/moviro/<Nama>.kt` dan `<Nama>Plugin.kt` di dalam modul.
+- Nama folder huruf kecil, kata dipisahkan `-`. Folder bahasa mengikuti
+  `cloudstream.language` yang benar berdasarkan isi provider: `id`, `en`,
+  atau `all`. Jangan memaksakan provider berbahasa lain menjadi bahasa Indonesia;
+  gunakan kode bahasa CloudStream yang sesuai bila diperlukan.
+- Paket provider dan entry point plugin adalah `com.moviro`.
+- Provider menggunakan `MainAPI`; entry point menggunakan
+  `@CloudstreamPlugin`, `Plugin`, dan `registerMainAPI(...)`.
+- Metadata mengikuti `AGENTS.md`: modul baru `version = 2`, authors
+  `listOf("ExtremeBoy")`, bahasa yang benar, `status`, `tvTypes`, dan `iconUrl`.
+  Tetapkan status berdasarkan kondisi nyata, jangan mengklaim stabil tanpa verifikasi.
+- Untuk provider yang sudah ada, naikkan versi integer bila perilaku atau
+  artefak berubah. Jangan menurunkan versi yang sudah lebih tinggi.
+- Pertahankan fitur katalog, pencarian, detail, episode, pagination, subtitle,
+  pilihan server, dan tipe media yang tersedia pada implementasi asal.
+- Adaptasikan API dan model yang tidak kompatibel ke API CloudStream 3.
+  Jangan membawa framework, namespace, atau build system proyek asal.
+- Ikuti auto-discovery yang sudah ada; jangan mengubah `settings.gradle.kts`
+  hanya untuk mendaftarkan modul baru dan jangan menyalin Gradle Wrapper,
+  repository Maven lokal, atau konfigurasi build asal ke root repo ini.
 
-### B. Konversi ekstraktor Aniyomi di `lib` ke CloudStream3
+## 3. Ekstraktor stream wajib di `lib/`
 
-- Ubah source path dari `lib/<modul>/src/aniyomi/...` ke `lib/<modul>/src/main/kotlin/com/moviro/...`.
-- Ubah package `aniyomi.lib.<modul>` menjadi `com.moviro.lib.<modul>`.
-- Ganti API Tachiyomi (`eu.kanade.tachiyomi.animesource.model.Video/Track`, `eu.kanade.tachiyomi.network.GET/POST`) dengan API CloudStream (`ExtractorApi`, `ExtractorLink`, `SubtitleFile`, `app`).
-- Konversi `videosFromUrl(url, prefix, headers): List<Video>` menjadi `getUrl(url, referer, subtitleCallback, callback)` yang memanggil `callback` untuk setiap link, dan `subtitleCallback` untuk subtitle.
-- Konversi HTTP Aniyomi/OkHttp ke `app.get`/`app.post` atau OkHttp standar yang tersedia di CloudStream.
-- Pertahankan logika dekripsi, PoW, WebView, dan parsing yang sudah ada.
+- Tempatkan kode ekstraksi URL video, parsing player, dekripsi host, unpacker,
+  dan resolver stream bersama di `lib/<modul>/src/main/kotlin/com/moviro/lib/<paket>/`.
+  Provider menyimpan logika katalog dan meneruskan URL/payload ke library.
+- Gunakan modul library yang sudah ada bila cocok. Library baru mengikuti
+  konfigurasi Android library repo dan paket `com.moviro.lib.<paket>`.
+- Gunakan `ExtractorApi` dengan callback `ExtractorLink`/`SubtitleFile`, atau
+  resolver bersama yang mengikuti pola library Moviro saat ini.
+- Daftarkan ekstraktor dengan `registerExtractorAPI(...)` bila diperlukan;
+  resolver langsung boleh dipanggil provider sesuai API-nya.
+- Tambahkan `implementation(project(":lib:<modul>"))` hanya pada pemakai yang
+  membutuhkan. Jangan membuat dependency library ke provider atau siklus dependency.
+- Library tidak memiliki entry point plugin, metadata rilis provider, atau
+  entri sendiri di `plugins.json`.
+- Pertahankan referer, cookie, header, kualitas, HLS/DASH, MP4, subtitle, track
+  audio, fallback, serta algoritme dekripsi yang diperlukan.
+- Letakkan aset runtime di `src/main/resources` library dan pastikan kode
+  library transitif serta asetnya benar-benar dikemas dalam `.cs3`.
+- Gunakan dependency yang sudah tersedia; dependency tambahan memerlukan alasan
+  teknis yang dicatat. Jangan menambahkan dependency seluruh aplikasi asal.
 
-### C. Pindahkan ekstraktor dari extension ke `lib`
+## 4. Gabungkan ekstraktor duplikat dengan versi terbaik
 
-- Pindahkan class/object ekstraktor dari `src/.../*Extractors.kt` ke modul `lib` yang sesuai, atau buat modul baru jika belum ada.
-- Update provider extension untuk `import` dari `lib` dan memanggil ekstraktor global.
-- Hapus duplikat lokal setelah migrasi berhasil.
+Bandingkan berdasarkan host/domain, alias, pola URL, dan algoritme, bukan
+sekadar nama file atau class. Bandingkan implementasi di `source/`, `lib/`,
+dan ekstraktor lokal pada provider yang terkait.
 
-### D. Deduplikasi
+- Pilih implementasi dasar yang paling kompatibel dan lengkap, lalu gabungkan
+  perbaikan serta kemampuan unik dari versi lain. Versi paling baru atau file
+  paling panjang tidak otomatis paling baik.
+- Pertahankan variasi domain, format URL, subtitle/audio, header, kualitas,
+  dekripsi, dan fallback yang masih diperlukan. Hindari menimpa implementasi
+  yang lebih baik dengan versi lebih sederhana.
+- Jangan menggabungkan host berbeda hanya karena nama class-nya mirip.
+- Perbarui seluruh import, pemanggil, registrasi plugin, dan dependency Gradle.
+  Hapus implementasi runtime duplikat setelah pemakainya sudah dialihkan.
+- Catat implementasi yang dipertahankan dan alasan keputusan di
+  `lib/MIGRATION.md`. Jika library bersama berubah, periksa seluruh provider
+  pemakai, termasuk pemakai transitif, dan naikkan versi yang terdampak.
 
-- Bandingkan ekstraktor berdasarkan nama/host/domain.
-- Simpan versi paling lengkap; hapus versi lain.
-- Catat keputusan dedup (file mana yang dipertahankan) di commit message/PR.
+## 5. Hapus fitur donation
 
-### E. Wiring Gradle
+Hapus komponen donation di `source/` dan jangan membawanya ke hasil migrasi:
+`DonationManager`, `DonationDialogFragment`, pemanggilan dialog/banner/popup,
+menu atau tombol donasi, tautan pembayaran khusus donasi, penyimpanan preferensi,
+resource, serta dependency yang hanya dipakai untuk fitur tersebut.
 
-- Update `build.gradle.kts` modul `lib` bila perlu agar kompatibel dengan CloudStream (plugin `com.android.library` + `kotlin-android`, dependency `cloudstream3`).
-- Tambahkan `implementation(project(":lib:<modul>"))` di extension yang memakainya.
-- Pastikan modul `lib` terdaftar di Gradle dan bisa di-build.
+Telusuri juga entry point plugin, manifest, layout, string, dan konfigurasi
+Gradle agar tidak ada referensi rusak setelah penghapusan. Pertahankan kode
+bersama yang masih diperlukan fitur streaming. Jangan menghapus LICENSE,
+NOTICE, atribusi hak cipta, atau informasi lisensi dengan alasan donation.
 
-### F. Verifikasi
+## 6. Verifikasi dan penyelesaian
 
-- Jalankan `./gradlew --no-daemon make makePluginsJson`.
-- Perbaiki semua compile error sampai hijau.
-- Pastikan tidak ada referensi ke `aniyomi`/`tachiyomi` tersisa di kode yang sudah dikonversi.
-- Pastikan `git status` hanya berisi file relevan.
+1. Build satu provider atau test library terkait selama iterasi. Tambahkan atau
+   perbarui test yang bermakna untuk parsing, dekripsi, dan penggabungan perilaku
+   ekstraktor; gunakan fixture tanpa kredensial pribadi.
+2. Jalankan build penuh setelah seluruh migrasi:
 
-## Pattern CloudStream3 yang harus diikuti
+   ```bash
+   chmod +x gradlew
+   ./gradlew --no-daemon make makePluginsJson
+   ```
 
-- Extractor klasik: `class X : ExtractorApi() { override val name; override val mainUrl; override val requiresReferer; override suspend fun getUrl(...) }`.
-- Resolver object (mis. `Ca3dExtractors`): pertahankan sebagai `object`/fungsi di `lib` dengan callback `ExtractorLink`, lalu provider memanggilnya.
-- Gunakan `newExtractorLink`, `M3u8Helper`, `loadExtractor` sesuai kebutuhan.
-- Tangani `null` dengan `mapNotNull`.
+3. Jalankan `testDebugUnitTest` library yang terdampak dan mempunyai suite test.
+4. Pastikan setiap provider tujuan terdaftar, menghasilkan `.cs3`, dan masuk
+   ke `build/plugins.json` yang valid sebagai JSON array. Library tidak boleh
+   muncul sebagai plugin rilis.
+5. Periksa isi artefak yang relevan untuk memastikan ekstraktor, dependency
+   runtime, dan aset yang diperlukan ikut dikemas. Build sukses saja tidak
+   membuktikan streaming berhasil; laporkan pengujian situs yang benar-benar dilakukan.
+6. Pastikan tidak ada referensi donation yang aktif atau referensi paket/API
+   asal yang tidak kompatibel pada hasil migrasi. Periksa pula pembersihan
+   donation di `source/` tanpa menghapus bahan migrasi lain.
+7. Cocokkan inventaris dengan hasil akhir: setiap provider memiliki tujuan
+   atau alasan kendala yang konkret. Jangan mengganti fitur dengan stub,
+   hasil kosong, atau TODO hanya untuk meloloskan kompilasi.
+8. Jalankan `git diff --check` dan tinjau status Git. Pertahankan workflow rilis,
+   perubahan pengguna, dan file lain yang tidak terkait. Jangan commit artefak
+   build/cache, jangan mengubah branch `builds`, dan jangan menambahkan marker
+   pemicu sesi agent baru.
 
-## Output yang diharapkan
+Jika build, akses situs, atau migrasi tertentu terhalang lingkungan, catat
+perintah, error, dan modul terdampak secara spesifik. Selesaikan pekerjaan lain
+ yang masih memungkinkan; jangan mengklaim seluruh tugas selesai atau seluruh
+provider berfungsi sebelum ada buktinya.
 
-- Struktur `lib/` berisi ekstraktor CloudStream3 yang reusable.
-- Extension tidak lagi menduplikasi ekstraktor; import dari `lib`.
-- Build hijau dan `build/plugins.json` valid.
+Ringkasan akhir harus menyebutkan provider yang dimigrasikan/digabung,
+library ekstraktor yang ditambah atau diperbaiki, keputusan deduplikasi,
+pembersihan donation, hasil build/test, dan kendala yang tersisa.
 
 <codex>

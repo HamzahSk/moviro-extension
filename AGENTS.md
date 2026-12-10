@@ -1,13 +1,15 @@
 # AGENTS.md — moviro-extension (CloudStream 3 extensions)
 
-Panduan untuk agent otomatis (workflow `.github/workflows/free-pi.yml` dan
-`freebuff.yml`). Baca ini sebelum mengubah apa pun.
+Panduan untuk semua agent yang bekerja di repo ini, termasuk workflow
+`.github/workflows/free-pi.yml`, `freebuff.yml`, dan `codex.yml`.
+Baca sebelum mengubah apa pun.
 
 ## Apa repo ini
 
-Kumpulan plugin **CloudStream 3** untuk situs streaming Indonesia. Bahasa:
-**Kotlin**, build: **Gradle (Kotlin DSL)**, bukan proyek Node.js/npm.
-Tidak ada `package.json`, tidak ada Playwright, tidak ada `src/index.js`.
+Kumpulan plugin **CloudStream 3** untuk aplikasi Moviro / CloudStream,
+mencakup provider Indonesia, Inggris, dan multibahasa serta library ekstraktor
+bersama. Bahasa **Kotlin**, build **Gradle (Kotlin DSL)**. Gunakan Gradle
+Wrapper; jangan menjalankan npm atau menambahkan tooling web untuk build plugin.
 
 ## Struktur
 
@@ -15,10 +17,20 @@ Tidak ada `package.json`, tidak ada Playwright, tidak ada `src/index.js`.
 src/<lang>/<ekstension>/build.gradle.kts                     # metadata cloudstream
 src/<lang>/<ekstension>/src/main/kotlin/com/moviro/<Ekstensi>.kt        # class : MainAPI()
 src/<lang>/<ekstension>/src/main/kotlin/com/moviro/<Ekstensi>Plugin.kt  # @CloudstreamPlugin class : Plugin()
-build.gradle.kts                       # konfigurasi global semua subproject (namespace com.moviro)
-settings.gradle.kts                    # auto-include setiap src/<lang>/<ekstension>/build.gradle.kts
-repo.json                              # metadata repo plugin (nama deskripsi, pluginLists)
+lib/<modul>/build.gradle.kts                              # dependency library Android bersama
+lib/<modul>/src/main/kotlin/com/moviro/lib/<paket>/         # ekstraktor, resolver, utilitas
+lib/<modul>/src/main/resources/                           # aset library, jika diperlukan
+lib/<modul>/src/test/kotlin/                               # unit test, jika tersedia
+lib/README.md                                            # panduan integrasi ekstraktor
+lib/MIGRATION.md                                         # inventaris dan keputusan deduplikasi
+build.gradle.kts                                         # konfigurasi global dan pengemasan library
+settings.gradle.kts                                      # auto-discovery provider dan library
+gradle/wrapper/                                          # Gradle Wrapper
 ```
+
+`repo.json` adalah metadata distribusi (nama, deskripsi, `pluginLists`).
+Workflow rilis menghasilkan file ini di branch `builds`; file tersebut tidak
+harus tersedia di checkout pengembangan.
 
 Aturan penamaan:
 
@@ -27,6 +39,8 @@ Aturan penamaan:
 - `<ekstension>` = nama situs/provider yang dinormalisasi: huruf kecil, kata
   dipisah `-` (contoh `anime-indo`, `arrow-tv`, `pusat-film`, `ca3d`, `lk21`).
 - Path Gradle modul = `:<lang>:<ekstension>` (contoh `:id:anichin:make`).
+- Path Gradle library = `:lib:<modul>` (contoh `:lib:core`). Library otomatis
+  terdaftar jika memiliki `build.gradle.kts` dan direktori `src/main/kotlin`.
 
 Modul yang ada:
 
@@ -35,10 +49,39 @@ src/id/ : anichin, animasu, anime-indo, bluray-ufr, ca3d, donghub, gfy-multimedx
           idlix, kuramanime, kuronime, layar-asia, lk21, movie-box, nekopoi, nimegami,
           oploverz, otakudesu, pahe, pusat-film, rebahin, semi-rebahin, sokuja, yunshan-id
 src/en/ : arrow-tv, hanime
-src/all/ : bilibili-tv
+src/all/ : bilibili-tv, movy
 ```
 
-## Build & verifikasi (wajib sebelum selesai)
+## Library ekstraktor bersama
+
+- Gunakan kembali implementasi di `lib/` sebelum membuat ekstraktor baru atau
+  menyalin logika host ke provider. Baca `lib/README.md` dan `lib/MIGRATION.md`.
+- Tambahkan hanya library yang dibutuhkan ke `build.gradle.kts` provider:
+
+  ```kotlin
+  dependencies {
+      implementation(project(":lib:kwikextractor"))
+  }
+  ```
+
+- Kode provider memakai paket `com.moviro`; kode library memakai
+  `com.moviro.lib.<paket>`. Namespace Android global tetap `com.moviro`.
+- Daftarkan ekstraktor melalui `registerExtractorAPI(...)` pada class plugin
+  bila sesuai. Resolver atau dispatcher yang dipanggil langsung mengikuti API
+  masing-masing; lihat contoh integrasi di `lib/README.md`.
+- Library bukan provider: jangan menambahkan entry point `@CloudstreamPlugin`
+  atau metadata rilis `cloudstream { }` ke library. Library tidak menghasilkan
+  `.cs3` sendiri dan tidak masuk `plugins.json`.
+- Konfigurasi root memasukkan kode library transitif ke `compileDex` dan aset
+  `src/main/resources` ke `.cs3`. Pertahankan pengemasan ini agar plugin dapat
+  dipakai tanpa menginstal library secara terpisah.
+- Pertahankan header, cookie, referer, subtitle, kualitas, serta track audio
+  saat mengubah resolver atau konversi callback bersama.
+
+## Build & verifikasi
+
+Untuk perubahan Kotlin, dependency, konfigurasi build, atau aset runtime,
+jalankan build penuh sebelum selesai:
 
 ```bash
 chmod +x gradlew
@@ -47,8 +90,10 @@ chmod +x gradlew
 
 Hasil yang diharapkan:
 
-- satu file `build/<Provider>.cs3` untuk setiap modul,
-- `build/plugins.json` valid (JSON array).
+- artefak `.cs3` provider di direktori `build/` modul, kemudian disalin oleh
+  task root `make` ke `build/` di root,
+- `build/plugins.json` valid (JSON array), hanya berisi provider,
+- semua library terkompilasi, termasuk library yang belum dipakai provider.
 
 Kompilasi satu modul saja saat iterasi cepat:
 
@@ -56,8 +101,20 @@ Kompilasi satu modul saja saat iterasi cepat:
 ./gradlew --no-daemon :id:anichin:make
 ```
 
-Lingkungan di runner sudah menyiapkan JDK 17 + Android SDK (platform 33,
-build-tools 33.0.2). `minSdk 21`, `compileSdk 33`, `targetSdk 33`.
+Untuk perubahan library yang mempunyai unit test, jalankan test modul terkait,
+misalnya `./gradlew --no-daemon :lib:core:testDebugUnitTest`. Jika perubahan
+mempengaruhi komponen bersama, jalankan juga test library yang terdampak;
+daftar suite tersedia di `lib/README.md`.
+
+Toolchain proyek: Gradle Wrapper 8.5, Android Gradle Plugin 8.2.2,
+Kotlin 2.3.0, dan JDK/JVM target 17. Android: `minSdk 21`, `compileSdk 33`,
+`targetSdk 33`. Pastikan JDK dan Android SDK tersedia di lingkungan lokal;
+jangan menganggap lingkungan lokal sama dengan runner CI.
+
+Untuk perubahan dokumentasi saja, cukup periksa akurasi terhadap konfigurasi
+aktual dan jalankan `git diff --check`; build Kotlin tidak diperlukan.
+Jika verifikasi tidak dapat dijalankan, laporkan perintah dan penyebabnya;
+jangan menyatakan build atau test lulus tanpa hasil eksekusi.
 
 ## Menambah provider baru
 
@@ -68,12 +125,18 @@ build-tools 33.0.2). `minSdk 21`, `compileSdk 33`, `targetSdk 33`.
    `<lang>` harus sama dengan folder induknya (`id`, `en`, atau `all`).
 2. Tambahkan `<Ekstensi>.kt` (`class <Ekstensi> : MainAPI()`) dan
    `<Ekstensi>Plugin.kt` dengan `@CloudstreamPlugin` + `registerMainAPI(...)`.
-3. Paket selalu `com.moviro`, karena `namespace` global di `build.gradle.kts`.
+3. Gunakan paket `com.moviro` untuk provider dan entry point plugin.
 4. Jangan mengubah `settings.gradle.kts` (auto-discovery `src/<lang>/<ekstension>`)
    dan jangan menambah dependency baru tanpa alasan kuat — dependency bersama
    sudah ada: NiceHttp, jsoup, jackson-module-kotlin, khttp-android,
    kotlinx-coroutines, rhino.
-5. Jalankan `./gradlew --no-daemon make makePluginsJson` sampai hijau.
+5. Gunakan library ekstraktor yang sesuai melalui dependency `:lib:<modul>`.
+6. Jalankan `./gradlew --no-daemon make makePluginsJson` sampai hijau.
+
+Untuk perubahan perilaku provider yang sudah ada, naikkan `version` integer
+di `build.gradle.kts` provider agar pembaruan terdeteksi. Jika library bersama
+berubah, periksa provider pemakainya, termasuk dependency transitif, dan naikkan
+versi provider yang perilaku atau artefaknya ikut berubah.
 
 ## Konvensi kode
 
@@ -82,6 +145,8 @@ build-tools 33.0.2). `minSdk 21`, `compileSdk 33`, `targetSdk 33`.
 - Ambil data dengan `app.get(...).document` (jsoup) atau `app.get(...).text`.
 - URL relatif selalu lewat `fixUrl(...)`.
 - Tangani `null` dengan `mapNotNull`; jangan lempar exception tanpa pesan jelas.
+- Ikuti pola coroutine dan callback CloudStream yang sudah dipakai; jangan
+  menambahkan blocking call yang tidak diperlukan.
 - Jangan menambahkan logging token/kredensial, dan jangan pernah scrape situs
   yang butuh login pribadi.
 
@@ -95,4 +160,10 @@ build-tools 33.0.2). `minSdk 21`, `compileSdk 33`, `targetSdk 33`.
 ## Checkpoint
 
 - Setelah perubahan, pastikan `git status` hanya berisi file yang relevan.
+- Periksa status awal; pertahankan perubahan pengguna yang sudah ada dan
+  jangan memasukkannya ke perubahan tugas ini.
+- Jalankan `git diff --check` dan tinjau diff sebelum selesai. Jangan memasukkan
+  artefak build, cache Gradle, kredensial, atau konfigurasi SDK lokal ke commit.
+- Ringkasan akhir menyebutkan perubahan, verifikasi yang dijalankan, dan kendala
+  yang masih ada.
 - Jangan commit ke branch `builds` dari sini; itu tugas `build.yml`.
