@@ -1,5 +1,143 @@
 # Migrasi ekstensi source ke Moviro
 
+## Bahan saat ini: provider Arab
+
+Snapshot `source/` yang dikerjakan pada 10 Desember 2026 berisi **13 modul,
+70 file: 12 provider nyata dan satu template ExampleProvider**, berbeda dari
+38 modul pada riwayat di bawah. Status Git awal bersih. Seluruh 70 file sumber
+dipertahankan. Inventaris berdasarkan penelusuran file, deklarasi, metadata dan
+dependency tersedia di [MIGRATION-SOURCE-INVENTORY.md](MIGRATION-SOURCE-INVENTORY.md).
+Inventaris lama tetap disimpan sebagai riwayat, bukan bukti isi source saat ini.
+
+Semua provider baru memakai paket `com.moviro`, versi **2**, bahasa **ar** dan
+status **3 (beta)**. Folder `ar` mengikuti bahasa sumber; auto-discovery sudah
+mendukungnya tanpa perubahan settings Gradle. Tidak ada provider Arab yang sama
+pada 63 modul lama, sehingga hasil akhir memuat 75 modul provider. Tidak ada
+wrapper, Maven lokal, framework asal, atau dependency aplikasi baru yang diimpor.
+
+| Asal | Modul tujuan | Resolver / fitur yang dipertahankan |
+| --- | --- | --- |
+| `source/ArabicToons` | `src/ar/arabic-toons` | `arabictoons`: video/source, iframe video_url, dan endpoint download. |
+| `source/Carateen` | `src/ar/carateen` | `carateen` + `spacetoongo`: katalog SP, AES envelope, SP episode/link, VOD dan Pegasus. |
+| `source/Cartoony` | `src/ar/cartoony` | `cartoony` + `spacetoongo`: gabungan katalog SP/legacy, episode, AES, VOD, Pegasus dan fallback legacy. |
+| `source/ConanAraby` | `src/ar/conan-araby` | `conanaraby`: katalog/episode, iframe video_url dan sumber player. |
+| `source/DriveM3UProvider` | `src/ar/clean-watch` | `cleanwatch`: playlist M3U publik, Movie/Series/Live, metadata TMDB opsional dan Dood/myvidplay melalui registry. |
+| `source/Egibest` | `src/ar/egibest` | `egibest`: katalog, loadIframe onclick, iframe, registry host dan WebView fallback. |
+| `source/FaselHDX` | `src/ar/fasel-hdx` | `faselhdx`: satu sesi Cloudflare, prewarm, retry, AJAX search, episode dan player WebView. |
+| `source/PGMED` | `src/ar/pgmed` | `googledriveextractor/DrivePlaybackResolver`: katalog Drive sumber, Cinemeta, get_video_info/HLS, kualitas muxed, cookie/form global, UUID /uc dan direct fallback. |
+| `source/QFilm` | `src/ar/qfilm` | `qfilm` + `vidmolyextractor`: katalog, server, VidMoly mirror asli, registry dan scan MP4/HLS. |
+| `source/Shahid4u` | `src/ar/shahid4u` | `shahid4u` + `earnvids`: katalog, server ranking, Cloudflare, WebView dan FastVid/FastVed. |
+| `source/StarDima` | `src/ar/star-dima` | `stardima`: season/episode, Hyperwatching GET/POST, server/iframe dan stream fallback. |
+| `source/Topcima` | `src/ar/topcima` | `topcima`: Cloudflare, Vidtube, unpacking, WebView-first dan pilihan server. |
+| `source/ExampleProvider` | Tidak diterbitkan | Template `example.com`, pencarian kosong dan UI BlankFragment; tidak menyediakan katalog/stream nyata. Seluruh sumber dan resource dipertahankan untuk contoh. |
+| `source/gradle` | Tidak diimpor | Wrapper/toolchain proyek asal; bukan provider atau library runtime. |
+
+Katalog, pencarian, detail, episode, pagination dan tipe media mengikuti sumber.
+Pemilihan server, referer, cookie, header, HLS/MP4 dan fallback berada di library;
+callback subtitle diteruskan ke extractor terdaftar. Tidak ditambahkan stub atau
+TODO agar kompilasi lolos. Resolver menerima URL/nama provider melalui getter
+supaya perubahan domain runtime tidak membuat sesi/cache lain.
+
+### Deduplikasi dan donation
+
+- AES/CBC envelope Cartoony dan Carateen identik dan dipusatkan di `spacetoongo`;
+  alur SP/legacy serta ranking/fallback masing-masing tetap dipertahankan.
+- PGMED memakai modul Google Drive yang sudah ada, dengan API playback tambahan
+  untuk get_video_info/HLS dan fallback UUID. Parser cookie/form global digunakan
+  kembali. Versi pemakai transitif Google Drive naik: Anichin **3 → 4**, CA3D
+  **2 → 3**, Yunshan-ID **2 → 3**, karena DEX library yang dikemas berubah.
+- Parser VidMoly QFilm digabung ke `vidmolyextractor`: mirror input dan referer
+  QFilm dipertahankan; jalur canonical `vidmoly.biz` lama tetap tersedia. Tidak
+  ada provider lama yang memakai library ini, termasuk melalui dependency transitif.
+- EarnVids/FastVid/FastVed mempertahankan referer khusus `fdewsdc`, resolusi URL
+  terhadap halaman akhir, ranking hls4/hls/hls2/hls3/file dan unpack bertingkat.
+  Decoder Packer lokal diganti `unpacker` yang sudah ada. Tidak disatukan paksa
+  dengan VidHide, yang kontrak request dan parser playlist/subtitle-nya berbeda.
+- Pencarian donation/DonationManager/DonationDialogFragment/PayPal/BuyMeACoffee/
+  ko-fi pada source dan kode runtime tidak menemukan komponen donation aktif.
+  Tidak ada file sumber, lisensi, atribusi, resource atau dependency yang dihapus.
+  Logging payload/URL stream di kode hasil migrasi dibuang agar token tidak dicatat.
+
+Keputusan ekstraktor dan integrasi: [lib/MIGRATION.md](lib/MIGRATION.md).
+
+### Verifikasi snapshot saat ini
+
+Verifikasi dieksekusi dengan JDK 17 dan Android SDK yang tersedia pada runner:
+
+```bash
+chmod +x gradlew
+./gradlew --no-daemon make makePluginsJson
+./gradlew --no-daemon :lib:spacetoongo:testDebugUnitTest :lib:earnvids:testDebugUnitTest :lib:vidmolyextractor:testDebugUnitTest :lib:unpacker:testDebugUnitTest :lib:core:testDebugUnitTest :lib:playlistutils:testDebugUnitTest :lib:bloggerextractor:testDebugUnitTest :lib:dailymotionextractor:testDebugUnitTest :lib:megaextractor:testDebugUnitTest :lib:synchrony:testDebugUnitTest :lib:megaplay:testDebugUnitTest :lib:movy:testDebugUnitTest
+./gradlew --no-daemon make makePluginsJson :lib:googledriveextractor:testDebugUnitTest
+```
+
+Perintah build dan test digabung dalam eksekusi verifikasi pertama (BUILD
+SUCCESSFUL, 1m 28s). Sesudah perbaikan decoding signature URL Google Drive,
+build penuh dan suite Google Drive kembali SUCCESSFUL (52s). Build penuh akhir
+setelah pemeriksaan whitespace juga SUCCESSFUL (41s). Total **160 tes,
+13 library, 0 failure/error/skip**. Suite baru: SpaceToon 3, EarnVids 3,
+VidMoly 2, Google Drive 3; 149 tes lain mencakup parser dan runtime bersama.
+
+- `build/plugins.json` valid sebagai JSON array dengan **75 provider**, sama
+  persis dengan modul `src/`; 12 entry baru berbahasa ar/versi 2/status 3.
+  Tidak ada template atau library dalam daftar rilis. Seluruh 75 arsip ZIP
+  cocok dengan ukuran dan SHA-256 metadata rilis.
+- Semua **129 library** dikompilasi melalui task root make, termasuk yang tidak
+  digunakan provider. Seluruh 75 modul provider menghasilkan `.cs3` di root.
+- Dua belas arsip baru lolos pemeriksaan ZIP, manifest dan SHA-256 metadata,
+  dan identik dengan salinan modulnya. Tabel class_defs DEX diperiksa langsung:
+  class provider, plugin, dan resolver playback ditemukan pada setiap artefak.
+  Cartoony/Carateen memuat SpaceToonEnvelope; QFilm memuat VidMolySources,
+  VidMolyExtractor dan PlaylistUtils; Shahid4u memuat kedua adapter EarnVids dan
+  JsUnpacker; PGMED memuat DrivePlaybackResolver.
+- Snapshot source baru tidak mempunyai aset runtime tambahan. Audit dependency
+  transitif seluruh provider tidak menemukan resource library yang perlu
+  dikemas oleh provider saat ini; resource Synchrony hanya berada pada library
+  yang belum dipakai provider. Mekanisme pengemasan root tetap utuh.
+- Inventaris member dibandingkan dengan hasil: semua member sumber mempunyai
+  padanan; empat helper AES dipusatkan ke SpaceToonEnvelope, dan parser cipher
+  PGMED menjadi DriveVideoInfo. Form URL didekode tepat sekali agar query
+  bertanda tangan (%2F, +, %25) tidak berubah; fixture memverifikasinya.
+- Hash seluruh 70 file source cocok dengan inventaris awal. Pemeriksaan donation
+  dan namespace asal pada runtime tidak menemukan referensi aktif; git diff
+  --check lulus. Tidak ada workflow rilis atau konfigurasi settings yang diubah.
+
+Peringatan build yang tersisa: deprecation API CloudStream/Gradle, anotasi
+nullable Kotlin, dan versi XML SDK lokal; tidak menggagalkan build/test.
+Pengujian perangkat Android dan pemutaran stream belum dilakukan.
+
+### Pemeriksaan HTTP terbatas (10 Desember 2026)
+
+Request GET tanpa akun dilakukan dari runner, hanya untuk halaman utama dan
+playlist M3U publik. Ini tidak membuktikan pemutaran atau parsing detail berhasil.
+
+| Target | Hasil |
+| --- | --- |
+| `arabic-toons` | HTTP Error 403: Forbidden |
+| `carateen` | HTTP Error 403: Forbidden |
+| `cartoony` | HTTP Error 403: Forbidden |
+| `clean-watch` | 200; redirect ke https://github.com/ |
+| `conan-araby` | 200; judul HTML sesuai situs |
+| `egibest` | 200; judul HTML sesuai situs; redirect ke https://egybesttv.net/ |
+| `fasel-hdx` | 200; judul HTML sesuai situs |
+| `pgmed` | 200; redirect ke login Google, tidak memakai akun |
+| `qfilm` | HTTP Error 403: Forbidden |
+| `shahid4u` | HTTP Error 403: Forbidden |
+| `star-dima` | HTTP Error 403: Forbidden |
+| `topcima` | 200; judul HTML sesuai situs; redirect ke https://topcineema.com/ |
+| `clean-watch-playlist` | 200; isi dimulai #EXTM3U |
+
+Metadata TMDB CleanWatch masih memakai placeholder key bawaan sumber; metadata
+opsional itu belum dapat diverifikasi. Playlist publik dan fallback metadata
+asal tetap ada. PGMED hanya mempunyai satu film dalam katalog sumber; daftar
+serial sumber kosong, bukan fitur yang diganti stub saat migrasi. Homepage Drive
+mengarah ke login; akses file video publik tertentu belum diuji. Tidak ada akun
+atau kredensial pribadi yang dipakai.
+
+---
+
+# Riwayat migrasi sebelumnya (38 modul)
+
 Inventaris awal: **38 modul ekstensi**, 460 file, termasuk 76 file donation.
 Git awal bersih. Bahan `source/` dipertahankan selain komponen donation dan dependency yang hanya dipakainya.
 Lihat [inventaris file dan deklarasi](MIGRATION-INVENTORY.md) untuk audit seluruh bahan, termasuk wrapper dan Maven lokal yang tidak diimpor.

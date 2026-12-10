@@ -84,3 +84,28 @@ Test tambahan:
 ```bash
 ./gradlew --no-daemon :lib:megaplay:testDebugUnitTest :lib:movy:testDebugUnitTest
 ```
+
+## Resolver provider Arab
+
+Lihat [pemetaan snapshot source Arab](MIGRATION.md#snapshot-source-arab-10-desember-2026).
+Provider di `src/ar` meneruskan payload ke `*Playback` library masing-masing;
+helper request bersama dipakai kembali untuk katalog dan playback melalui satu
+instance. Constructor menerima `() -> String` untuk URL/nama provider saat ini.
+`FaselHDXPlayback` menyediakan prewarm dan sesi Cloudflare bersama.
+
+`SpaceToonEnvelope.decode(raw)` pada `spacetoongo` menggabungkan decoder AES
+Cartoony/Carateen. PGMED memakai `googledriveextractor.DrivePlaybackResolver`
+serta extractor cookie/form yang sudah ada. QFilm memakai
+`VidMolyExtractor.resolvePage(url, referer, sourceName, headers, callback)` agar
+mirror dan referer tidak diganti canonical host. Adapter EarnVids/FastVid/FastVed
+menggunakan unpacker global dan didaftarkan oleh plugin Shahid4u.
+
+Test fixture tambahan, tanpa akun atau kredensial pribadi:
+
+```bash
+./gradlew --no-daemon :lib:spacetoongo:testDebugUnitTest :lib:earnvids:testDebugUnitTest :lib:vidmolyextractor:testDebugUnitTest :lib:googledriveextractor:testDebugUnitTest
+```
+
+Fixture memeriksa AES envelope/plain/invalid, metadata Arab, signed query,
+prioritas server, relative URL, escaped player sources, Packer lama dan parser
+VidMoly single/double quote/multiline.

@@ -22,8 +22,21 @@ class VidMolyExtractor(private val client: OkHttpClient = com.moviro.lib.core.ex
         const val BASE_URL = "https://vidmoly.biz"
         private val hostRegex by lazy { Regex("""^https?://(?:www\.)?[^/]+/""") }
 
-        private val sourcesRegex by lazy { Regex("""sources\s*:\s*(.+?]),""") }
-        private val urlsRegex by lazy { Regex("""file\s*:\s*["'](.+?)["']""") }
+        /** Resolve a mirror in place when redirecting it to BASE_URL would lose the stream. */
+        suspend fun resolvePage(
+            url: String,
+            referer: String,
+            sourceName: String,
+            headers: Map<String, String>,
+            callback: (com.lagradost.cloudstream3.utils.ExtractorLink) -> Unit
+        ): Boolean {
+            val html = com.lagradost.cloudstream3.app.get(url, referer = referer, headers = headers).text
+            val links = VidMolySources.parse(html).flatMap { source ->
+                com.lagradost.cloudstream3.utils.M3u8Helper.generateM3u8(sourceName, com.moviro.lib.core.fixUrl(source, url), url)
+            }
+            links.forEach(callback)
+            return links.isNotEmpty()
+        }
     }
 
     private val playlistUtils by lazy { PlaylistUtils(client) }
@@ -44,9 +57,7 @@ class VidMolyExtractor(private val client: OkHttpClient = com.moviro.lib.core.ex
             getRequest(fixedUrl, headers),
         ).awaitSuccess().useAsJsoup()
         val script = document.selectFirst("script:containsData(sources)")?.data() ?: return emptyList()
-        val sources = sourcesRegex.find(script)?.groupValues[1] ?: return emptyList()
-        val urls = urlsRegex.findAll(sources)
-            .mapNotNull { match -> match.groupValues[1].takeIf { it.isNotBlank() } }.toList()
+        val urls = VidMolySources.parse(script)
         return urls.parallelCatchingFlatMap { videoUrl ->
             playlistUtils.extractFromHls(
                 videoUrl,
@@ -60,5 +71,16 @@ class VidMolyExtractor(private val client: OkHttpClient = com.moviro.lib.core.ex
                 videoHeaders = headers,
             )
         }
+    }
+}
+
+/** Handles single/double quotes, multiline arrays and players without a trailing comma. */
+object VidMolySources {
+    fun parse(script: String): List<String> {
+        val sources = Regex("""sources\s*:\s*\[(.*?)\]""", RegexOption.DOT_MATCHES_ALL)
+            .find(script)?.groupValues?.get(1) ?: script
+        return Regex("""["']?file["']?\s*:\s*["']([^"']+)["']""")
+            .findAll(sources).map { it.groupValues[1].replace("\\/", "/") }
+            .filter { it.isNotBlank() }.distinct().toList()
     }
 }

@@ -205,3 +205,41 @@ agar ikut DEX; tidak bergantung pada output Java BuildConfig yang tidak dipaketk
 Unit test baru `megaplay` mencakup AES token, signature HMAC, varian HLS, URL bertanda
 tangan relatif dan iframe. Test `movy` membandingkan wire format dengan implementasi
 asal sebagai fixture oracle di source set test saja. Tidak ada kredensial pribadi.
+
+## Snapshot source Arab (10 Desember 2026)
+
+Bahan `source/` saat ini berisi 12 provider Arab dan satu template; daftar 38
+provider pada bagian sebelumnya adalah riwayat snapshot lama. Inventaris file,
+hash, deklarasi, metadata dan import: [MIGRATION-SOURCE-INVENTORY.md](../MIGRATION-SOURCE-INVENTORY.md).
+Seluruh 12 katalog/entry point baru memakai paket `com.moviro` di `src/ar`.
+Tidak ada MainAPI atau plugin kosong yang diterbitkan dari modul library.
+
+| Sumber | Implementasi akhir / keputusan |
+| --- | --- |
+| ArabicToons | `arabictoons/ArabicToonsPlayback`: source/video, URL video_url dan endpoint download. |
+| Cartoony dan Carateen | `cartoony/CartoonyPlayback` dan `carateen/CarateenPlayback` menyimpan pemilihan SP, VOD, Pegasus dan legacy. AES/CBC/PKCS5Padding dengan input hex serta envelope plain/encrypted identik digabung menjadi `spacetoongo/SpaceToonEnvelope`. Kunci protokol publik berasal dari kedua implementasi sumber, bukan kredensial pribadi. Katalog dan playback berbagi helper request yang sama; tidak ada decoder runtime di provider. |
+| ConanAraby | `conanaraby/ConanArabyPlayback`: request, iframe parameter dan player source; helper fetch dipakai katalog melalui instance yang sama. |
+| CleanWatch / DriveM3UProvider | `cleanwatch/CleanWatchProviderPlayback`: payload cw, direct MP4/HLS dan registry extractor Dood/myvidplay. Tidak menyalin implementasi Dood lain. Parsing playlist M3U sebagai katalog tetap pada provider. |
+| PGMED | `googledriveextractor/DrivePlaybackResolver`: get_video_info, hlsvp/player_response, cipher URL, pemilihan muxed, UUID dan fallback direct. `DriveVideoInfo` mendekode form tepat sekali agar signature query tidak rusak oleh double URL decode sumber. Memanggil GoogleDriveExtractor global agar cookie/form hidden tidak disalin. Fallback /uc yang bisa menyimpan UUID dalam teks tetap tersedia. GoogleDrivePlayer dan GdrivePlayer tetap berbeda protokol. |
+| QFilm / VidMoly | `vidmolyextractor/VidMolySources`: parser tunggal file/source, single/double quote, escaped URL dan array multiline tanpa trailing comma. `VidMolyExtractor.resolvePage` mempertahankan mirror input, header, referer dan generator HLS QFilm. Jalur canonical lama tetap memakai PlaylistUtils; `qfilm` hanya memegang pemilihan server dan scan generik/fallback. Tidak ada provider lama dalam closure dependency VidMoly yang perlu dinaikkan versinya. |
+| Shahid4u / FastVid / FastVed | `shahid4u/Shahid4uPlayback` mempertahankan ranking server, header, referer akhir, Cloudflare, inline player dan WebView. Host adapter berada di `earnvids`: FastVid/FastVed berbagi satu kelas, protokol fdewsdc tetap mempunyai referer khusus. Parser hls4/hls/hls2/hls3/file menerima relative/protocol-relative URL dan signed query. Packer lokal diganti `unpacker.autoUnpacker` dengan maksimal empat lapisan. VidHide tetap terpisah karena protokol/header dan playlist/subtitle berbeda. |
+| FaselHDX | `faselhdx/FaselHDXPlayback`: sesi Cloudflare tunggal untuk katalog dan playback, mutex, cookie cache TTL, prewarm, retry, modern UA dan player WebView. Katalog memanggil helper sesi yang sama agar tidak membuat clearance kedua. |
+| EgyBest | `egibest/EgibestPlayback`: onclick loadIframe, iframe source, registry dan WebView. URL relatif memakai fixUrl global bersama; katalog tetap memakai fixUrl API provider. |
+| StarDima | `stardima/StarDimaPlayback`: Hyperwatching GET/POST, HTML/JS player source, referer/UA, raw MP4/HLS dan host fallback. Tidak disamakan dengan Topcima hanya karena bentuk helpernya mirip. |
+| Topcima | `topcima/TopcimaPlayback`: Vidtube, Cloudflare, WebView dan pemilihan server. Parser Packer Vidtube yang toleran terhadap count/dictionary tidak cocok tetap dipertahankan; shared JsUnpacker sengaja menolak mismatch itu, sehingga menggantinya langsung akan menghilangkan fallback asal. |
+
+Semua resolver memakai callback CloudStream. URL/nama provider dibaca melalui
+getter constructor agar perubahan domain runtime tidak mengunci host lama.
+Request helper katalog yang dipakai playback dipindahkan ke library dan diakses
+melalui satu instance. Library tidak mempunyai dependency balik ke provider.
+Tidak ada dependency eksternal runtime baru; test menggunakan JUnit yang sudah
+tersedia di suite lain. Library resources transitif tetap dikemas root.
+
+Perubahan artefak `googledriveextractor` ikut mengubah provider pemakai transitif:
+Anichin versi 3 → 4, CA3D 2 → 3, Yunshan-ID 2 → 3. Tidak ada versi provider lama
+yang diturunkan. Provider Arab baru tetap versi 2/status beta.
+
+Tidak ditemukan donation pada bahan source Arab atau runtime. Bahan source,
+atribusi, contoh resource dan Gradle Wrapper asal dipertahankan tanpa dipakai
+build Moviro. Perintah build/test, pemeriksaan DEX dan keterbatasan HTTP/perangkat
+dicatat pada bagian verifikasi snapshot saat ini di [MIGRATION.md](../MIGRATION.md).
