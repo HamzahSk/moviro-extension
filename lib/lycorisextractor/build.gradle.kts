@@ -1,7 +1,5 @@
-plugins {
-    alias(kei.plugins.library)
-}
+// Shared CloudStream library; configured by the root build.
 
 dependencies {
-    compileOnlyApi("com.squareup.okhttp3:okhttp-brotli:5.3.2")
+    api(project(":lib:core"))
 }

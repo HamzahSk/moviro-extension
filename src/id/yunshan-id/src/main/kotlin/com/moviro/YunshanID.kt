@@ -1,5 +1,7 @@
 package com.moviro
 
+import com.moviro.lib.embedded.EmbeddedExtractors
+
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import org.json.JSONArray
@@ -168,7 +170,7 @@ class YunshanID : MainAPI() {
 
         var found = false
         servers.distinctBy { it.second }.forEach { (label, url) ->
-            if (YunshanExtractors.resolve(url, label, "$mainUrl/", subtitleCallback, callback)) found = true
+            if (EmbeddedExtractors.resolve(url, label, "$mainUrl/", subtitleCallback, callback)) found = true
         }
         return found
     }

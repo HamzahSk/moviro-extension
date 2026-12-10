@@ -1,8 +1,7 @@
-plugins {
-    alias(kei.plugins.library)
-}
+// Shared CloudStream library; configured by the root build.
 
 dependencies {
-    implementation(project(":lib:unpacker"))
+    api(project(":lib:core"))
     implementation(project(":lib:playlistutils"))
+    implementation(project(":lib:unpacker"))
 }

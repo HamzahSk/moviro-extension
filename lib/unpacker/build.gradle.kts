@@ -1,25 +1,7 @@
-plugins {
-    alias(kei.plugins.library)
-}
-
-android {
-    sourceSets {
-        named("test") {
-            java.directories.clear()
-            java.directories.add("test/java")
-            kotlin.directories.clear()
-            kotlin.directories.add("test/kotlin")
-        }
-    }
-
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = false
-        }
-    }
-}
+// Shared CloudStream library; configured by the root build.
 
 dependencies {
-    testImplementation(kotlin("stdlib"))
-    testImplementation(libs.junit)
+    api(project(":lib:core"))
 }
+
+dependencies { testImplementation("junit:junit:4.13.2") }

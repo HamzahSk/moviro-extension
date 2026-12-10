@@ -1,4 +1,4 @@
-version = 2
+version = 3
 
 cloudstream {
     language = "id"
@@ -7,3 +7,5 @@ cloudstream {
     tvTypes = listOf("Anime", "AnimeMovie")
     iconUrl = "https://www.google.com/s2/favicons?domain=https://anichin.moe&sz=%size%"
 }
+
+dependencies { implementation(project(":lib:embedded")) }

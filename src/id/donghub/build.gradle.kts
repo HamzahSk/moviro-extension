@@ -1,4 +1,4 @@
-version = 4
+version = 5
 
 cloudstream {
     language = "id"
@@ -7,3 +7,5 @@ cloudstream {
     tvTypes = listOf("Anime", "AnimeMovie")
     iconUrl = "https://www.google.com/s2/favicons?domain=https://donghive.vip&sz=%size%"
 }
+
+dependencies { implementation(project(":lib:dailymotionextractor")) }

@@ -1,5 +1,9 @@
 package com.moviro
 
+import com.moviro.lib.kotakajaib.KotakAjaibResolver
+
+import com.moviro.lib.hydrax.HydraxResolver
+
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
@@ -306,14 +310,14 @@ class PusatFilm : MainAPI() {
 
         var foundAny = false
         if (!directShare.isNullOrBlank()) {
-            extractKotakAjaib(directShare, refererUrl, subtitleCallback) { link ->
+            KotakAjaibResolver.resolve(directShare, refererUrl, subtitleCallback) { link ->
                 foundAny = true
                 callback(link)
             }
             if (foundAny) return true
         } else if (!embedFromData.isNullOrBlank()) {
             if (embedFromData.contains("playhydrax.com") || embedFromData.contains("abyssplayer.com")) {
-                if (extractAbyss(embedFromData, refererUrl, subtitleCallback, callback)) return true
+                if (HydraxResolver.resolve(embedFromData, refererUrl, subtitleCallback, callback)) return true
             } else {
                 loadExtractor(embedFromData, refererUrl, subtitleCallback, callback)
                 return true
@@ -340,7 +344,7 @@ class PusatFilm : MainAPI() {
         }
 
         for (share in shares) {
-            extractKotakAjaib(share, refererUrl, subtitleCallback, callback)
+            KotakAjaibResolver.resolve(share, refererUrl, subtitleCallback, callback)
         }
 
         if (shares.isEmpty() && activeShare.isNullOrBlank()) {
@@ -366,9 +370,9 @@ class PusatFilm : MainAPI() {
                         if (!actionEmbed.isNullOrBlank()) {
                             val actionShare = Regex("""kotakajaib\.me/(?:embed|file)/([a-zA-Z0-9_-]+)""").find(actionEmbed)?.groupValues?.getOrNull(1)
                             if (!actionShare.isNullOrBlank()) {
-                                extractKotakAjaib(actionShare, refererUrl, subtitleCallback, callback)
+                                KotakAjaibResolver.resolve(actionShare, refererUrl, subtitleCallback, callback)
                             } else if (actionEmbed.contains("playhydrax.com") || actionEmbed.contains("abyssplayer.com")) {
-                                extractAbyss(actionEmbed, refererUrl, subtitleCallback, callback)
+                                HydraxResolver.resolve(actionEmbed, refererUrl, subtitleCallback, callback)
                             } else {
                                 loadExtractor(actionEmbed, refererUrl, subtitleCallback, callback)
                             }
@@ -386,7 +390,7 @@ class PusatFilm : MainAPI() {
 
         for (otherEmbed in otherEmbeds) {
             if (otherEmbed.contains("playhydrax.com") || otherEmbed.contains("abyssplayer.com")) {
-                extractAbyss(otherEmbed, refererUrl, subtitleCallback, callback)
+                HydraxResolver.resolve(otherEmbed, refererUrl, subtitleCallback, callback)
             } else {
                 loadExtractor(otherEmbed, refererUrl, subtitleCallback, callback)
             }
@@ -395,160 +399,4 @@ class PusatFilm : MainAPI() {
         return true
     }
 
-    private suspend fun extractKotakAjaib(
-        share: String,
-        refererUrl: String,
-        subtitleCallback: (SubtitleFile) -> Unit,
-        callback: (ExtractorLink) -> Unit
-    ) {
-        try {
-            val embedUrl = "https://kotakajaib.me/embed/$share"
-            val embedDoc = app.get(
-                embedUrl,
-                headers = mapOf(
-                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-                    "Referer" to refererUrl
-                )
-            ).document
-
-            val kp = embedDoc.selectFirst("#kp") ?: return
-            val token = kp.attr("data-token").ifBlank { null } ?: return
-            val rawProviders = kp.select("button[data-p]").map { it.attr("data-p") }.filter { it.isNotBlank() }
-                .distinct()
-                .ifEmpty { listOf("hydrax", "gdriveplayer") }
-
-            // Prioritize hydrax and gdriveplayer, filter out vikingfile (requires Turnstile captcha)
-            val providers = rawProviders.filter { !it.contains("vikingfile", ignoreCase = true) }
-                .sortedWith(
-                    compareByDescending<String> { it.contains("hydrax", ignoreCase = true) || it.contains("abyss", ignoreCase = true) }
-                        .thenByDescending { it.contains("gdriveplayer", ignoreCase = true) }
-                )
-
-            for (provider in providers) {
-                try {
-                    val encodedToken = URLEncoder.encode(token, "UTF-8")
-                    val sourceUrl = "https://kotakajaib.me/embed/$share/source/$provider?t=$encodedToken"
-                    val res = app.get(
-                        sourceUrl,
-                        headers = mapOf(
-                            "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-                            "Referer" to embedUrl,
-                            "X-Requested-With" to "XMLHttpRequest"
-                        )
-                    ).text
-
-                    val resJson = JSONObject(res)
-                    var targetUrl = resJson.optString("u").trim()
-                    if (targetUrl.isBlank()) continue
-                    if (targetUrl.startsWith("//")) {
-                        targetUrl = "https:$targetUrl"
-                    }
-
-                    if (targetUrl.contains("playhydrax.com") || targetUrl.contains("abyssplayer.com")) {
-                        extractAbyss(targetUrl, embedUrl, subtitleCallback, callback)
-                    } else {
-                        loadExtractor(targetUrl, embedUrl, subtitleCallback, callback)
-                    }
-                } catch (_: Exception) {
-                }
-            }
-        } catch (_: Exception) {
-        }
-    }
-
-    private suspend fun extractAbyss(
-        embedUrl: String,
-        refererUrl: String,
-        subtitleCallback: (SubtitleFile) -> Unit,
-        callback: (ExtractorLink) -> Unit
-    ): Boolean {
-        return try {
-            val areq = app.get(
-                embedUrl,
-                headers = mapOf(
-                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-                    "Referer" to refererUrl
-                )
-            ).text
-
-            val enc = Regex("""(?:const|var|let)\s+datas\s*=\s*["']([^"']*)["']""").find(areq)?.groupValues?.getOrNull(1) ?: return false
-
-            extractAbyssSubtitles(enc, subtitleCallback)
-
-            val jsonPayload = JSONObject().put("text", enc).toString()
-            val decRes = app.post(
-                "https://enc-dec.app/api/dec-abyss",
-                headers = mapOf(
-                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-                    "Content-Type" to "application/json",
-                    "Origin" to "https://playhydrax.com",
-                    "Referer" to "https://playhydrax.com/"
-                ),
-                json = JsonAsString(jsonPayload)
-            ).text
-
-            val decJson = JSONObject(decRes)
-            val result = decJson.optJSONObject("result") ?: return false
-            val sources = result.optJSONArray("sources") ?: return false
-
-            for (i in 0 until sources.length()) {
-                val srcObj = sources.optJSONObject(i) ?: continue
-                if (!srcObj.optBoolean("status", true)) continue
-                val srcUrl = srcObj.optString("url")
-                if (srcUrl.isBlank() || !srcUrl.startsWith("http")) continue
-                val type = srcObj.optString("type")
-                val q = when {
-                    type.contains("1080") -> Qualities.P1080.value
-                    type.contains("720") -> Qualities.P720.value
-                    type.contains("480") -> Qualities.P480.value
-                    type.contains("360") -> Qualities.P360.value
-                    type.equals("Origin", true) -> Qualities.P1080.value
-                    else -> Qualities.Unknown.value
-                }
-                callback(
-                    newExtractorLink(
-                        "HydraX",
-                        "HydraX $type",
-                        srcUrl,
-                        type = ExtractorLinkType.VIDEO
-                    ) {
-                        this.quality = q
-                        this.referer = "https://abyssplayer.com/"
-                        this.headers = mapOf("Referer" to "https://abyssplayer.com/")
-                    }
-                )
-            }
-            true
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    private suspend fun extractAbyssSubtitles(enc: String, subtitleCallback: (SubtitleFile) -> Unit) {
-        try {
-            val rawBytes = android.util.Base64.decode(enc, android.util.Base64.DEFAULT)
-            val rawJsonStr = String(rawBytes, Charsets.ISO_8859_1)
-            val json = JSONObject(rawJsonStr)
-            val md5Id = json.optString("md5_id")
-            if (md5Id.isBlank()) return
-
-            val subs = json.optJSONObject("config")?.optJSONArray("subtitles") ?: return
-            for (i in 0 until subs.length()) {
-                val subObj = subs.optJSONObject(i) ?: continue
-                val subSlug = subObj.optString("slug")
-                if (subSlug.isBlank()) continue
-                val subType = subObj.optString("type", "srt").ifBlank { "srt" }
-                val rawLang = subObj.optString("lang", "id").ifBlank { "id" }
-                val langLabel = when (rawLang.lowercase()) {
-                    "id", "ind", "indonesian", "indonesia" -> "Indonesian"
-                    "en", "eng", "english" -> "English"
-                    "ms", "may", "malay" -> "Malay"
-                    else -> rawLang
-                }
-                val subUrl = "https://cdn.iamcdn.net/subtitle/$md5Id/$subSlug.$subType"
-                subtitleCallback(newSubtitleFile(langLabel, subUrl))
-            }
-        } catch (_: Exception) {
-        }
-    }
 }

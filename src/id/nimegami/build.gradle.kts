@@ -1,4 +1,4 @@
-version = 2
+version = 3
 cloudstream {
     language = "id"
     authors = listOf("ExtremeBoy")
@@ -6,3 +6,5 @@ cloudstream {
     tvTypes = listOf("AnimeMovie", "OVA", "Anime")
     iconUrl = "https://www.google.com/s2/favicons?domain=https://nimegami.id&sz=%size%"
 }
+
+dependencies { implementation(project(":lib:filehosts")) }

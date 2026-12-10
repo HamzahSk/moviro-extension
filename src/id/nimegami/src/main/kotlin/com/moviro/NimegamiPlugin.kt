@@ -1,4 +1,7 @@
 package com.moviro
+
+import com.moviro.lib.filehosts.KrakenFiles
+import com.moviro.lib.filehosts.Berkasdrive
 import com.lagradost.cloudstream3.plugins.CloudstreamPlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 import android.content.Context

@@ -1,4 +1,4 @@
-version = 3
+version = 4
 
 cloudstream {
     language = "id"
@@ -7,3 +7,5 @@ cloudstream {
     tvTypes = listOf("AnimeMovie", "OVA", "Anime")
     iconUrl = "https://www.google.com/s2/favicons?domain=https://oploverz.ch&sz=%size%"
 }
+
+dependencies { implementation(project(":lib:extrahosts")) }

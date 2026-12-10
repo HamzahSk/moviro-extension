@@ -1,4 +1,4 @@
-version = 4
+version = 5
 
 cloudstream {
     language = "id"
@@ -7,3 +7,7 @@ cloudstream {
     tvTypes = listOf("Movie", "TvSeries")
     iconUrl = "https://www.google.com/s2/favicons?domain=https://new1.pusatfilm21info.com&sz=%size%"
 }
+
+dependencies { implementation(project(":lib:hydrax")) }
+
+dependencies { implementation(project(":lib:kotakajaib")) }

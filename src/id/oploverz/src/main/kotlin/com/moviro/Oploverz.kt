@@ -1,5 +1,7 @@
 package com.moviro
 
+import com.moviro.lib.extrahosts.ExtraHosts
+
 import android.util.Log
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addAniListId
@@ -32,22 +34,7 @@ class Oploverz : MainAPI() {
         // Series pages list 12 episodes per page; long series (One Piece) have a few dozen.
         private const val MAX_EPISODE_PAGES = 60
 
-        // Blogger and Upbolt stream URLs refuse requests without a browser user agent (403), so the
-        // pages are fetched with this one and the links carry the same.
-        private const val BROWSER_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"
 
-        private val BACKSLASH = 92.toChar().toString()
-
-        // \uXXXX escapes in the JSON that Blogger embeds in its page.
-        private val UNICODE_ESCAPE = Regex(Regex.escape(BACKSLASH) + "u([0-9a-fA-F]{4})")
-
-        private val GOOGLEVIDEO_URL =
-            Regex("""https://[a-z0-9.-]+\.googlevideo\.com/videoplayback\?[^"'\s<>""" + BACKSLASH + BACKSLASH + "]+")
-
-        private val ITAG = Regex("""[?&]itag=(\d+)""")
-
-        private val JW_SOURCE = Regex("""sources\s*:\s*\[\s*\{\s*file\s*:\s*["']([^"']+)["']""")
     }
 
     override val mainPage = mainPageOf(
@@ -222,7 +209,7 @@ class Oploverz : MainAPI() {
             total += count
             Log.d(TAG, "${hostOf(url)}: $count link(s)")
         }
-        embeds.forEach { url -> collect(url) { cb -> handleUrl(url, data, subtitleCallback, cb) } }
+        embeds.forEach { url -> collect(url) { cb -> ExtraHosts.resolve(url, data, subtitleCallback, cb) } }
         // Gofile & direct download links
         downloads.forEach { url -> collect(url) { cb -> loadExtractor(url, data, subtitleCallback, cb) } }
 
@@ -247,140 +234,4 @@ class Oploverz : MainAPI() {
         }
     }
 
-    private suspend fun handleUrl(url: String, referer: String?, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit) {
-        when {
-            url.contains("blogger.com") -> handleBloggerUrl(url, referer, subtitleCallback, callback)
-            url.contains("upbolt.") -> handleUpboltUrl(url, referer, callback)
-            url.contains("vkspeed.com") -> handleVkspeedUrl(url, callback)
-            url.contains("play.xtwap.top") || url.contains("xtwap.top") -> handleXtwapUrl(url, callback)
-            else -> loadExtractor(url, referer, subtitleCallback, callback)
-        }
-    }
-
-    private suspend fun handleXtwapUrl(url: String, callback: (ExtractorLink) -> Unit) {
-        try {
-            val html = app.get(url, referer = "$mainUrl/").text
-            val m3u8 = Regex("""https?://[^\s"'<>]+\.m3u8[^\s"'<>]*""").find(html)?.value
-            if (m3u8 != null) {
-                callback(
-                    newExtractorLink("XTWAP", "XTWAP HLS", m3u8, type = ExtractorLinkType.M3U8) {
-                        this.referer = "https://play.xtwap.top/"
-                    }
-                )
-            }
-            val directSrc = Regex("""<source[^>]+src=["']([^"']+)["']""").find(html)?.groupValues?.getOrNull(1)
-            if (directSrc != null && directSrc.startsWith("http")) {
-                callback(
-                    newExtractorLink("BTube", "BTube Direct", directSrc, type = ExtractorLinkType.VIDEO) {
-                        this.referer = "https://play.xtwap.top/"
-                    }
-                )
-            }
-        } catch (_: Exception) {}
-    }
-
-    private suspend fun handleVkspeedUrl(url: String, callback: (ExtractorLink) -> Unit) {
-        try {
-            val html = app.get(url, referer = "$mainUrl/").text
-            val unpacked = getPacked(html) ?: html
-            val mp4s = Regex("""https?://[^\s"'<>]+\.mp4[^\s"'<>]*""").findAll(unpacked).map { it.value }.toList()
-            mp4s.forEach { mp4 ->
-                callback(
-                    newExtractorLink("VKSpeed", "VKSpeed MP4", mp4, type = ExtractorLinkType.VIDEO) {
-                        this.referer = "https://vkspeed.com/"
-                    }
-                )
-            }
-            val m3u8s = Regex("""https?://[^\s"'<>]+\.m3u8[^\s"'<>]*""").findAll(unpacked).map { it.value }.toList()
-            m3u8s.forEach { m3u8 ->
-                callback(
-                    newExtractorLink("VKSpeed", "VKSpeed HLS", m3u8, type = ExtractorLinkType.M3U8) {
-                        this.referer = "https://vkspeed.com/"
-                    }
-                )
-            }
-        } catch (_: Exception) {}
-    }
-
-    /**
-     * Blogger's video.g page no longer has the "streams":[...] block that the built-in extractor
-     * and the old parsing looked for. The stream URLs now sit in HTML-escaped JSON in the page:
-     * googlevideo videoplayback URLs with their itag (18 = 360p, 22 = 720p). They are tied to the IP
-     * that loaded the page and refuse requests without a browser user agent, so fetch the page with
-     * BROWSER_UA and send the same one with the links. The built-in extractor stays as a fallback.
-     */
-    private suspend fun handleBloggerUrl(url: String, referer: String?, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit) {
-        var found = false
-        try {
-            val page = app.get(url, headers = mapOf("User-Agent" to BROWSER_UA), referer = referer).text
-            val text = UNICODE_ESCAPE.replace(Parser.unescapeEntities(page, false)) {
-                it.groupValues[1].toInt(16).toChar().toString()
-            }.replace(BACKSLASH + "/", "/")
-            val seenItags = mutableSetOf<String>()
-            GOOGLEVIDEO_URL.findAll(text).forEach { match ->
-                val videoUrl = match.value
-                val itag = ITAG.find(videoUrl)?.groupValues?.get(1) ?: return@forEach
-                if (!seenItags.add(itag)) return@forEach
-                val (label, quality) = when (itag) {
-                    "18" -> "360p" to Qualities.P360.value
-                    "22" -> "720p" to Qualities.P720.value
-                    "37" -> "1080p" to Qualities.P1080.value
-                    else -> "itag $itag" to Qualities.Unknown.value
-                }
-                callback(
-                    newExtractorLink("Blogger", "Blogger $label", videoUrl, type = ExtractorLinkType.VIDEO) {
-                        this.quality = quality
-                        this.headers = mapOf("User-Agent" to BROWSER_UA)
-                    }
-                )
-                found = true
-            }
-        } catch (e: Exception) {
-            Log.d(TAG, "blogger failed: $e")
-        }
-        if (!found) {
-            Log.d(TAG, "blogger: no stream URL in the page, trying the built-in extractor")
-            loadExtractor(url, referer, subtitleCallback, callback)
-        }
-    }
-
-    /**
-     * Upbolt is an XFileSharing host: its embed page only shows a play button that posts the embed
-     * form to /dl, and the answer is the player page with the HLS master in the jwplayer sources
-     * (sometimes inside packed JS). The master lists absolute variant URLs that carry their token.
-     */
-    private suspend fun handleUpboltUrl(url: String, referer: String?, callback: (ExtractorLink) -> Unit) {
-        try {
-            val host = Regex("""^(https?://[^/]+)""").find(url)?.groupValues?.get(1) ?: return
-            // Same as the embed page: last path part, after the last '-', without .html.
-            val code = url.substringBefore("?").trimEnd('/').substringAfterLast("/")
-                .removeSuffix(".html").substringAfterLast("-")
-            if (code.isBlank()) return
-            val resp = app.post(
-                "$host/dl",
-                headers = mapOf("User-Agent" to BROWSER_UA, "Origin" to host),
-                referer = url,
-                data = mapOf("op" to "embed", "file_code" to code, "auto" to "1", "referer" to (referer ?: ""))
-            )
-            val page = resp.text
-            val stream = listOfNotNull(getPacked(page), page)
-                .firstNotNullOfOrNull { JW_SOURCE.find(it)?.groupValues?.get(1) }
-                ?.let { if (it.startsWith("//")) "https:$it" else it }
-            if (stream == null) {
-                Log.d(TAG, "upbolt $code: no source in /dl answer (${resp.code}, ${page.length} chars)")
-                return
-            }
-            callback(
-                newExtractorLink(
-                    "Upbolt", "Upbolt", stream,
-                    type = if (stream.contains(".m3u8")) ExtractorLinkType.M3U8 else ExtractorLinkType.VIDEO
-                ) {
-                    this.referer = "$host/"
-                    this.headers = mapOf("User-Agent" to BROWSER_UA)
-                }
-            )
-        } catch (e: Exception) {
-            Log.d(TAG, "upbolt failed: $e")
-        }
-    }
 }

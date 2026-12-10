@@ -1,5 +1,7 @@
 import com.lagradost.cloudstream3.gradle.CloudstreamExtension
 import com.android.build.gradle.BaseExtension
+import com.lagradost.cloudstream3.gradle.configuration.CloudstreamConfigurationProvider
+import com.lagradost.cloudstream3.gradle.tasks.CompileDexTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 buildscript {
@@ -36,9 +38,24 @@ subprojects {
 
     apply(plugin = "com.android.library")
     apply(plugin = "kotlin-android")
-    apply(plugin = "com.lagradost.cloudstream3.gradle")
+    val isExtractorLibrary = path.startsWith(":lib:")
+    if (isExtractorLibrary) {
+        // Reuse the plugin's API download mechanism without registering release tasks.
+        extensions.create("cloudstream", CloudstreamExtension::class.java, project)
+        afterEvaluate {
+            objects.newInstance(CloudstreamConfigurationProvider::class.java).provide(
+                project, dependencies.create("com.lagradost:cloudstream3:pre-release")
+            )
+        }
+    } else apply(plugin = "com.lagradost.cloudstream3.gradle")
 
-    cloudstream {
+    if (isExtractorLibrary) {
+        configurations.named("testImplementation") {
+            extendsFrom(configurations.getByName("compileOnly"))
+        }
+    }
+
+    if (!isExtractorLibrary) cloudstream {
         setRepo(
             (System.getenv("GITHUB_REPOSITORY") ?: "HamzahSk/moviro-extension")
                 .let { if (it.startsWith("http")) it else "https://github.com/$it" }
@@ -72,10 +89,9 @@ subprojects {
     }
 
     dependencies {
-        val cloudstream by configurations
         val implementation by configurations
 
-        cloudstream("com.lagradost:cloudstream3:pre-release")
+        if (!isExtractorLibrary) add("cloudstream", "com.lagradost:cloudstream3:pre-release")
 
         implementation(kotlin("stdlib"))
         implementation("com.github.Blatzar:NiceHttp:0.4.11")
@@ -89,4 +105,62 @@ subprojects {
 
 task<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
+}
+
+// CloudStream's compileDex task only includes the provider's own Kotlin output.
+// Add the library dependency closure explicitly so published cs3 files are standalone.
+gradle.projectsEvaluated {
+    val libraries = subprojects.filter { it.path.startsWith(":lib:") && it.tasks.findByName("compileDebugKotlin") != null }
+    val providers = subprojects.filter { !it.path.startsWith(":lib:") && it.tasks.findByName("make") != null }
+    providers.forEach { provider ->
+        val usedLibraries = linkedSetOf<Project>()
+        fun collectLibraries(project: Project) {
+            listOfNotNull(project.configurations.findByName("implementation"), project.configurations.findByName("api"))
+                .flatMap { it.dependencies.withType<org.gradle.api.artifacts.ProjectDependency>() }.forEach { dependency ->
+                    val library = dependency.dependencyProject
+                    if (library.path.startsWith(":lib:") && usedLibraries.add(library)) collectLibraries(library)
+                }
+        }
+        collectLibraries(provider)
+        if (usedLibraries.any { it.name in setOf("hlsdash", "megaextractor", "m3u8server") }) {
+            val runtimeJars = provider.configurations.getByName("debugRuntimeClasspath").incoming.artifactView {
+                componentFilter { id ->
+                    id is org.gradle.api.artifacts.component.ModuleComponentIdentifier &&
+                        id.group == "com.github.komikku-app.nanohttpd"
+                }
+            }.files
+            // The upstream dex task closes JARs before reading their class entries.
+            // Feed directories instead, just as it does for Kotlin compiler output.
+            val unpackRuntime = provider.tasks.register<Sync>("unpackExtractorRuntime") {
+                from(provider.provider { runtimeJars.files.map { provider.zipTree(it) } }) {
+                    include("**/*.class")
+                }
+                into(provider.layout.buildDirectory.dir("intermediates/extractorRuntime"))
+            }
+            provider.tasks.named<CompileDexTask>("compileDex").configure {
+                dependsOn(unpackRuntime)
+                input.from(unpackRuntime.map { it.destinationDir })
+            }
+            provider.tasks.named<Zip>("make").configure {
+                from(provider.provider { runtimeJars.files.map { provider.zipTree(it) } }) {
+                    include("META-INF/nanohttpd/**")
+                }
+            }
+        }
+        provider.tasks.named<CompileDexTask>("compileDex").configure {
+            usedLibraries.forEach { library ->
+                val compile = library.tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileDebugKotlin")
+                dependsOn(compile)
+                input.from(compile.flatMap { it.destinationDirectory })
+            }
+        }
+        provider.tasks.named<Zip>("make").configure {
+            usedLibraries.forEach { library -> from(library.layout.projectDirectory.dir("src/main/resources")) }
+        }
+    }
+    tasks.register<Copy>("make") {
+        dependsOn(libraries.map { it.tasks.named("compileDebugKotlin") })
+        providers.forEach { provider -> from(provider.tasks.named("make")) }
+        into(layout.buildDirectory)
+    }
 }

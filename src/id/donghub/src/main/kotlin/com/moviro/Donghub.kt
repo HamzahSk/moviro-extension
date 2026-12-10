@@ -1,5 +1,7 @@
 package com.moviro
 
+import com.moviro.lib.dailymotionextractor.DailymotionExtractor
+
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.LoadResponse.Companion.addAniListId
 import com.lagradost.cloudstream3.LoadResponse.Companion.addMalId
@@ -202,43 +204,6 @@ class Donghub : MainAPI() {
         }
     }
 
-    private suspend fun extractDailymotion(
-        videoId: String,
-        callback: (ExtractorLink) -> Unit
-    ) {
-        try {
-            val apiUrl = "https://www.dailymotion.com/player/metadata/video/$videoId"
-            val metaText = app.get(
-                apiUrl,
-                headers = mapOf(
-                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                    "Referer" to "https://geo.dailymotion.com/"
-                )
-            ).text
-
-            val m3u8Url = Regex(""""type":\s*"application/x-mpegURL",\s*"url":\s*"([^"]+)"""").find(metaText)?.groupValues?.getOrNull(1)
-                ?: Regex(""""url":\s*"([^"]+\.m3u8[^"]*)"""").find(metaText)?.groupValues?.getOrNull(1)
-                ?: return
-
-            val links = M3u8Helper.generateM3u8(
-                source = "Dailymotion",
-                streamUrl = m3u8Url,
-                referer = "https://www.dailymotion.com/",
-                headers = mapOf("Referer" to "https://www.dailymotion.com/")
-            )
-            if (links.isNotEmpty()) {
-                links.forEach { callback(it) }
-            } else {
-                callback(
-                    newExtractorLink("Dailymotion", "Dailymotion", m3u8Url) {
-                        this.referer = "https://www.dailymotion.com/"
-                        this.type = ExtractorLinkType.M3U8
-                    }
-                )
-            }
-        } catch (_: Exception) { }
-    }
-
     override suspend fun loadLinks(
         data: String,
         isCasting: Boolean,
@@ -252,7 +217,7 @@ class Donghub : MainAPI() {
             val dmId = Regex("""(?:dailymotion\.com/(?:video/|player/[^?]+\.html\?video=)|dai\.ly/|geo\.dailymotion\.com/player/[^?]+\.html\?video=)([a-zA-Z0-9]+)""").find(url)?.groupValues?.getOrNull(1)
             if (dmId != null) {
                 if (seenDm.add(dmId)) {
-                    extractDailymotion(dmId, callback)
+                    DailymotionExtractor().getUrl("https://www.dailymotion.com/video/$dmId", data, subtitleCallback, callback)
                 }
                 return
             }

@@ -1,47 +1,19 @@
-Freebuff recovery result: success
-Attempts used: 2/4
-Session: tmux/freebuff-ci
-Session ID: 2026-12-09T21-58-07.189Z
+Codex recovery result: success
+Attempts used: 1/5
+Resume turns: 0
+Session ID: 01a25ea9-e20c-7ac3-a26f-60d95ad89bcd
 Last status: completed
 
-Final response:
-Extension Movy ditambahkan sebagai modul CloudStream 3 di src/all/movy (module :all:movy).
+Final Codex response:
+Task `prompt.md` selesai: ekstraktor dipindahkan ke `lib`, dikonversi ke API CloudStream3, dideduplikasi, dan dihubungkan ke provider melalui Gradle.
 
-File baru:
-- src/all/movy/build.gradle.kts (language "all", tvTypes Movie/TvSeries/Anime/AnimeMovie)
-- src/all/movy/src/main/AndroidManifest.xml
-- src/all/movy/src/main/kotlin/com/moviro/Movy.kt
-- src/all/movy/src/main/kotlin/com/moviro/MovyDtos.kt
-- src/all/movy/src/main/kotlin/com/moviro/MovyExtractor.kt
-- src/all/movy/src/main/kotlin/com/moviro/MovyPlugin.kt
+Verifikasi berhasil:
 
-Konversi dari folder movy/ (Aniyomi/keiyoushi) ke API CloudStream3:
-- Katalog: 9 baris main page (Trending, Popular/Latest/Top Rated Movie & TV, Popular/Latest Anime)
-  memakai db.wecollege.net, dengan pagination hasNext.
-- Search: /search/multi, hasil hanya movie/tv; mendukung paste URL movy.sx/movie/{id}
-  atau /tv/{id}.
-- Detail: movie dan TV (semua season + episode, poster, backdrop, plot, genre, skor,
-  status, runtime, IMDb, rekomendasi).
-- Playback: 18 lane Movy (miami, boise, nashville, chicago, vegas, reno, oakland,
-  seattle, phoenix, atlanta, portland, austin, dallas, munich, berlin, paris, delhi,
-  cancun). Miami + Boise dicoba lebih dulu, lalu batch 3 lane sampai ada sumber.
-- Protokol stream terbaru: seed -> /{lane}/sources -> payload mvm1 didekripsi di Kotlin
-  (port dari referensi mvm1 JS), bukan lagi bergantung pada enc-dec.app.
-- Subtitle: dari payload lane; fallback ke subtitles.vidy.st.
-- HLS master di-expand lewat M3u8Helper agar pilihan kualitas nyata; header
-  Referer/Origin movy.sx diteruskan ke CDN.
-- DTO memakai Jackson (sesuai dependency repo, bukan kotlinx.serialization).
+- `make makePluginsJson` hijau.
+- 145 tes lulus.
+- 27 paket `.cs3` dan `plugins.json` valid; kelas library ikut terkemas.
+- Tidak ada referensi Aniyomi/Tachiyomi pada kode hasil konversi.
 
-Verifikasi:
-- ./gradlew --no-daemon make makePluginsJson -> BUILD SUCCESSFUL.
-  build/plugins.json valid (27 plugin, entri "movy" ada) dan src/all/movy/build/movy.cs3 dibuat.
-- Dekripsi mvm1 diuji byte-per-byte terhadap implementasi referensi JS memakai vektor
-  uji buatan: hasil decrypt identik.
-- DTO diuji langsung dengan respons API asli (trending, movie detail, TV detail,
-  season detail): field, tahun, IMDb, runtime, genre, dan jumlah episode terbaca benar.
-- README diperbarui (tabel plugin + struktur folder).
+Rincian migrasi: [lib/MIGRATION.md](/home/runner/work/moviro-extension/moviro-extension/lib/MIGRATION.md).
 
-Batasan: endpoint api.wecollege.net/seed mengembalikan Cloudflare 403 dari IP runner,
-sehingga resolusi stream end-to-end tidak bisa dijalankan di sini; logika protokol,
-katalog, DTO, dan subtitle sudah diverifikasi terpisah. Filter Aniyomi (Type/Sort/Genre/
-Provider) tidak punya padanan di API CloudStream3, jadi digantikan oleh kategori main page.
+Playback langsung seluruh host belum diuji.

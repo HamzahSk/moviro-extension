@@ -1,0 +1,64 @@
+# Ekstraktor CloudStream bersama
+
+Library stream berada di `lib/<modul>/src/main/kotlin/com/moviro/lib/<paket>/`.
+Modul Android ini memakai API CloudStream sebagai `compileOnly`; modul library
+bukan plugin dan tidak masuk `plugins.json`. Auto-discovery provider tetap sama.
+
+Tambahkan dependency pada provider yang memakai ekstraktor:
+
+```kotlin
+dependencies {
+    implementation(project(":lib:kwikextractor"))
+}
+```
+
+Lalu import dan daftarkan ekstraktor melalui entry point plugin:
+
+```kotlin
+import com.moviro.lib.kwikextractor.KwikExtractor
+
+registerExtractorAPI(KwikExtractor())
+```
+
+Ekstraktor juga dapat dipanggil langsung dengan
+`KwikExtractor().getUrl(url, referer, subtitleCallback, callback)`. Dispatcher
+`EmbeddedExtractors`, `ExtraHosts`, serta resolver `HydraxResolver`,
+`KotakAjaibResolver`, `ByseResolver`, dan `UpnShareResolver` menyediakan fungsi
+`resolve(...)`. `MovyExtractor` tetap menyediakan payload dan katalog servernya.
+Resolver generik OmniEmbed, Universal, dan MegaMax digunakan langsung, karena
+mereka tidak mempunyai satu domain registrasi. DopeFlix memerlukan alamat API
+dekripsi dari pemanggil. Savefile menerima `subtitleLanguage` (default `eng`,
+string kosong untuk semua subtitle), serta opsional `SharedPreferences` lama.
+
+`StreamExtractor` meneruskan link, kualitas, subtitle, audio terpisah, dan header
+ke callback CloudStream. `StreamResult`/`MediaTrack` merupakan hasil parsing
+internal bersama; tidak bergantung pada model maupun jaringan aplikasi sumber.
+HTTP memakai OkHttp standar dari client CloudStream dan parsing DTO memakai
+Jackson. Cookie jar dan header khusus host dipertahankan; referer pemanggil
+menjadi default untuk request yang belum mempunyai referer sendiri.
+
+Task `compileDex` memasukkan seluruh dependency library transitif, beserta
+NanoHTTPD yang diperlukan adapter MEGA/fMP4. Task `make` menyalin artefak provider
+ke `build/` dan mengompilasi seluruh library, termasuk yang belum dipakai provider.
+Aset JavaScript library ikut dikemas dalam arsip `.cs3`.
+
+Lihat [inventaris dan keputusan deduplikasi](MIGRATION.md).
+
+## Verifikasi
+
+```bash
+./gradlew --no-daemon make makePluginsJson
+./gradlew --no-daemon :lib:core:testDebugUnitTest :lib:playlistutils:testDebugUnitTest :lib:bloggerextractor:testDebugUnitTest :lib:dailymotionextractor:testDebugUnitTest :lib:synchrony:testDebugUnitTest :lib:unpacker:testDebugUnitTest :lib:megaextractor:testDebugUnitTest
+```
+
+Pengujian fixture mencakup konversi callback, URL bertanda tangan, subtitle/audio,
+header, rendition HLS, bentuk subtitle Dailymotion, Blogger modern, dan Synchrony.
+Pengujian unpacker dan server range/dekripsi MEGA dari sumber lama ikut dipindahkan.
+Dependency serialization/cryptography pada `core` hanya untuk runtime pengujian
+API CloudStream di JVM, karena inisialisasi registry host memerlukannya; keduanya
+tidak ditambahkan ke dependency runtime plugin.
+
+Sumber dan tes Aniyomi/Keiyoushi lama sudah dihapus setelah padanannya di
+`src/main` dan `src/test` diperiksa. Modul katalog/metadata, preferensi, dan gambar
+lama yang tidak dipakai provider maupun library Moviro juga sudah dihapus.
+Seluruh kode Kotlin library menggunakan paket `com.moviro.lib.*`.

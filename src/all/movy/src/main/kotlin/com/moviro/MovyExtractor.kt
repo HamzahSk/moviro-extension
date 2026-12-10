@@ -2,6 +2,9 @@ package com.moviro
 
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.utils.AppUtils.tryParseJson
+import com.moviro.lib.movy.SeedDto
+import com.moviro.lib.movy.VideasyDecryptedResult
+import com.moviro.lib.movy.VideasyServer
 
 /**
  * Movy (movy.sx) stream resolver.

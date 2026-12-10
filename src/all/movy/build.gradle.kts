@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     language = "all"
@@ -7,3 +7,5 @@ cloudstream {
     tvTypes = listOf("Movie", "TvSeries", "Anime", "AnimeMovie")
     iconUrl = "https://www.google.com/s2/favicons?domain=https://movy.sx&sz=%size%"
 }
+
+dependencies { implementation(project(":lib:movy")) }

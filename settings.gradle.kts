@@ -27,3 +27,12 @@ pluginsRoot.listFiles()
                 project(modulePath).projectDir = extensionDir
             }
     }
+
+// Shared extractors are Android libraries, never release plugins.
+file("lib").listFiles()?.filter {
+    it.isDirectory && File(it, "src/main/kotlin").isDirectory && File(it, "build.gradle.kts").isFile
+}?.sortedBy { it.name }?.forEach { libraryDir ->
+    val modulePath = ":lib:${libraryDir.name}"
+    include(modulePath)
+    project(modulePath).projectDir = libraryDir
+}

@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     language = "id"
@@ -7,3 +7,5 @@ cloudstream {
     tvTypes = listOf("AnimeMovie", "OVA", "Anime")
     iconUrl = "https://www.google.com/s2/favicons?domain=https://otakudesu.blog&sz=%size%"
 }
+
+dependencies { implementation(project(":lib:filehosts")) }

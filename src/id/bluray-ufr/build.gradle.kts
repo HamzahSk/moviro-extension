@@ -1,4 +1,4 @@
-version = 1
+version = 2
 
 cloudstream {
     language = "id"
@@ -7,3 +7,5 @@ cloudstream {
     tvTypes = listOf("Movie", "TvSeries")
     iconUrl = "https://www.google.com/s2/favicons?domain=https://blurayufr.site&sz=%size%"
 }
+
+dependencies { implementation(project(":lib:hydrax")) }

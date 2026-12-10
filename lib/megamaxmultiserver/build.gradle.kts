@@ -1,7 +1,4 @@
-plugins {
-    alias(kei.plugins.library)
-}
-
+// Shared stream support; configured by the root build.
 dependencies {
-    implementation(project(":core"))
+    api(project(":lib:core"))
 }
