@@ -131,3 +131,19 @@ Test snapshot ini:
 ```bash
 ./gradlew --no-daemon :lib:arabichosts:testDebugUnitTest :lib:arabicmega:testDebugUnitTest :lib:doodextractor:testDebugUnitTest :lib:mixdropextractor:testDebugUnitTest :lib:streamtapeextractor:testDebugUnitTest :lib:mp4uploadextractor:testDebugUnitTest :lib:earnvids:testDebugUnitTest :lib:megaextractor:testDebugUnitTest :lib:spacetoongo:testDebugUnitTest :lib:core:testDebugUnitTest :lib:playlistutils:testDebugUnitTest :lib:googledriveextractor:testDebugUnitTest
 ```
+
+
+## Snapshot Bangladesh / India
+
+`bdhosts` berisi GDFlix/HubCloud dengan policy seekable adapter 9kMovies,
+SaveLinks/FilePress iframe, MultiCloud/GDx, ECloud, BBUpload, PasteURL/StreamHG dan
+alias Dood/StreamTape/MixDrop. `bdix` menyimpan parser live BDIP/CloudTV dan callback
+VIDEO/M3U8; `roarzone` menyediakan sesi/catalog request dan playback Emby bersama.
+Library katalog lainnya menyediakan `*Playback.resolve(...)`, dengan getter domain
+agar perubahan domain runtime tetap diikuti. Pemetaan ada di MIGRATION.md root.
+
+Fixture offline snapshot ini:
+
+```bash
+./gradlew --no-daemon :lib:bdhosts:testDebugUnitTest :lib:bdix:testDebugUnitTest :lib:circleftp:testDebugUnitTest :lib:roarzone:testDebugUnitTest
+```

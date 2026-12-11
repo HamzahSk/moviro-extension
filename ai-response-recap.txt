@@ -1,8 +1,16 @@
-Codex recovery result: failed
-Attempts used: 5/5
-Resume turns: 4
-Session ID: 01a261f3-37ae-7563-a081-c248d9e231db
-Last status: Codex reported turn.failed
+Codex recovery result: success
+Attempts used: 1/5
+Resume turns: 0
+Session ID: 01a26396-b9f6-7323-93cc-bfcada05b7ac
+Last status: completed
 
 Final Codex response:
-No final response was produced. See the codex-recovery diagnostic artifact.
+Migrasi selesai: 20 provider dari 14 modul sumber, dengan 13 modul baru dan TheMoviesFlix digabung ke plugin yang sudah ada.
+
+- Playback dipindahkan ke 11 library baru; duplikat GDFlix/HubCloud digabung dengan adapter untuk perbedaan protokol.
+- Tidak ditemukan donation; seluruh 103 file sumber dipertahankan.
+- Build penuh, 150 test, audit DEX, dan `git diff --check` lulus. Tersedia 128 `.cs3` dengan `plugins.json` valid.
+
+Rincian pemetaan dan verifikasi: [MIGRATION.md](/home/runner/work/moviro-extension/moviro-extension/MIGRATION.md).
+
+Pemutaran Android dan akses jaringan BDIX belum diuji. Perubahan ditinggalkan di working tree tanpa commit/push.

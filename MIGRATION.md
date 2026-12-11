@@ -1,4 +1,128 @@
-# Migrasi snapshot source terbaru — 10 Desember 2026
+# Migrasi snapshot Bangladesh / India — 11 Desember 2026
+
+Snapshot `source/` saat ini **103 file, 14 modul ekstensi, 20 class provider** (termasuk
+subclass varian domain/server), bukan snapshot Arab/38 modul pada riwayat di bawah.
+Inventaris lengkap file, SHA-256, class/import, metadata dan dependency ada di
+[MIGRATION-BD-INVENTORY.md](MIGRATION-BD-INVENTORY.md). Git awal bersih;
+riwayat lokal hanya berisi commit `0293b94`, sehingga audit perubahan historis
+lebih lama tidak tersedia. Kode aktif dan seluruh call site diperiksa terlebih dahulu.
+
+## Pemetaan snapshot saat ini
+
+| Asal | Modul tujuan | Hasil / perilaku yang dipertahankan |
+| --- | --- | --- |
+| `source/9kMovies` | `src/hi/9k-movies` | Info + Org dalam satu plugin; pagination, season/episode, Linkszilla, MobileJSR CSRF/cookie, UploadFlix, WatchOnline dan kebijakan seekable HTTP 206 dipertahankan. |
+| `source/BanglaPlex` | `src/bn/bangla-plex` | Katalog movie/serial, metadata/trailer, PasteURL/PasteTot, StreamHG/Vibuxer serta jalur GDFlix indirect R2/Pixeldrain dipertahankan. |
+| `source/BdixBdipTV` | `src/bn/bdix-bdip-tv` | Dua provider BDIPTV + IPTVIDN, kategori live, pemeriksaan M3U, fallback liveServer dan payload JSON/legacy. |
+| `source/BdixCircleftp` | `src/bn/bdix-circleftp` | API domain/IP fallback, pencarian/pagination, episode/anime; playback domain + Direct IP dan header identity/Connection tetap. |
+| `source/BdixCloudTV` | `src/bn/bdix-cloud-tv` | Katalog base64, filter channel aktif, pencarian fuzzy; decoder player base64 dan pemeriksaan M3U di library. Status down asal tetap 0. |
+| `source/BdixDflix` | `src/bn/bdix-dflix` | Dua katalog movie/serial, season, pemeran/rekomendasi dan direct VIDEO. Status down asal tetap 0. |
+| `source/BdixDhakaFlix` | `src/bn/bdix-dhaka-flix` | Empat varian server 14/7/9/12 dalam satu plugin; penelusuran direktori/episode/search dan VIDEO. Status down asal tetap 0. |
+| `source/BdixRoarZone` | `src/bn/bdix-roar-zone` | Satu sesi Emby public guest untuk katalog/playback, mutex dan retry 401; PlaybackInfo/item fallback, direct + HLS, subtitle/kualitas dan format media tetap. |
+| `source/CineDoze` | `src/bn/cine-doze` | Kategori, poster, series/episode, /links redirect, SaveLinks text POST/cookie, GDFlix/MultiCloud/GDx/FilePress. |
+| `source/EmwBD` | `src/bn/emw-bd` | WordPress API/cache single-flight, kategori/detail/episode mediaData; ECloud stream+file, ToxCloud, Pixeldrain worker, Lulu fallback dan Instant prioritas rendah. |
+| `source/Mlsbd` | `src/bn/mlsbd` | WordPress API/cache + HTML fallback, kategori/detail/episode; SaveLinks, GDFlix/MultiCloud/GDx/FilePress. |
+| `source/MoviPK` | `src/en/movi-pk` | Katalog movie/serial, kualitas dan server; BBUpload AJAX/download alias dengan referer dan signed URL. |
+| `source/Mp4Moviez` | `src/hi/mp4-moviez` | Katalog, pencarian/detail, direct FastxMp4 dan links4mad POST/extractor; alias StreamTape .site/.to dan Dood. |
+| `source/TheMoviesFlix` | `src/all/the-movies-flix` | Digabung dalam artefak yang sudah ada; katalog Inggris TheMoviesFlix dan Hindi TheMoviesFlixHindi tetap dua MainAPI untuk domain/layout berbeda. Modul pindah en → all, versi 2 → 3. Parser mfx/drive/FastDL/VCloud/VegaDrive/FilePress lama tidak ditimpa; varian Hindi MobileJSR/veryfastdownload/GDFlix/HubCloud ikut library yang sama. |
+
+Provider baru versi 2, authors ExtremeBoy; status 3/beta kecuali tiga modul BDIX
+berstatus down pada sumber yang tetap 0. Bahasa bn/hi/en mengikuti metadata dan
+isi sumber. TheMoviesFlix menjadi all karena mengemas katalog en dan hi; tidak ada
+plugin rilis kedua untuk situs yang sama. Nama kelas plugin lama dipertahankan.
+Provider lama lain tidak ditimpa atau dinaikkan tanpa perubahan artefak.
+
+## Struktur, deduplikasi dan donation
+
+Library baru: `bdhosts`, `bdix`, `ninekmovies`, `banglaplex`, `circleftp`,
+`roarzone`, `cinedoze`, `emwbd`, `mlsbd`, `movipk`, `mp4moviez`.
+`themoviesflix` diperluas dengan adapter katalog Hindi. Katalog tetap di `src/`,
+playback/player parsing di `lib/`; model Emby ikut library agar tidak ada dependency
+balik ke provider. Semua package runtime baru memakai com.moviro/com.moviro.lib.*.
+Keputusan host dan perbedaan kontrak: [lib/MIGRATION.md](lib/MIGRATION.md).
+
+Tidak ditemukan komponen/referensi donation, payment donation, dialog, resource
+atau dependency donation di seluruh snapshot source. Tidak ada file bahan yang
+perlu dihapus. Seluruh source, atribusi, manifest, icon, wrapper dan test asal
+dipertahankan untuk audit. `source/gradle` adalah tooling asal, bukan provider dan
+tidak dipakai build Moviro. Icon sumber tidak dibutuhkan runtime; metadata baru
+menggunakan favicon sesuai konvensi repository. Tidak ada aset runtime lain dalam
+snapshot. Test asal yang memanggil situs live tidak dipakai sebagai bukti migrasi;
+fixture offline menguji kontrak resolver pengganti.
+
+Tidak menambahkan dependency runtime eksternal baru. Alias Dood/StreamTape/MixDrop
+memakai library global; VidHidePro alias memakai API CloudStream yang diwarisi
+sumber karena berbeda dari library VidHide packed-only. Parser GDFlix dan HubCloud
+lama dalam library/provider aktif lain tetap tersedia karena protokol/policy belum
+terbukti setara; tidak diganti diam-diam oleh salinan source.
+
+## Verifikasi snapshot saat ini
+
+Perintah akhir berikut **lulus** dengan JDK 17, Android SDK 33 dan Gradle Wrapper 8.5:
+
+```bash
+./gradlew --no-daemon make makePluginsJson \
+  :lib:bdhosts:testDebugUnitTest :lib:bdix:testDebugUnitTest \
+  :lib:circleftp:testDebugUnitTest :lib:roarzone:testDebugUnitTest \
+  :lib:core:testDebugUnitTest :lib:doodextractor:testDebugUnitTest \
+  :lib:streamtapeextractor:testDebugUnitTest :lib:mixdropextractor:testDebugUnitTest \
+  :lib:unpacker:testDebugUnitTest --max-workers=2
+```
+
+Hasil: **128 provider `.cs3`**, `build/plugins.json` JSON array dengan 128 entry
+unik (tanpa library), dan **150 test, 0 gagal / error / skipped** pada sembilan suite.
+Semua library, termasuk yang belum dipakai provider, terkompilasi oleh task root.
+
+| Suite library | Test lulus |
+| --- | --- |
+| `bdhosts` | 12 |
+| `bdix` | 2 |
+| `circleftp` | 1 |
+| `roarzone` | 1 |
+| `core` | 3 |
+| `doodextractor` | 1 |
+| `streamtapeextractor` | 1 |
+| `mixdropextractor` | 1 |
+| `unpacker` | 128 |
+
+Audit arsip dan DEX memeriksa setiap entry point, 20 class provider dari source,
+katalog Inggris TheMoviesFlix yang sudah ada, resolver langsung, serta dependency
+transitif Dood/StreamTape/MixDrop. Seluruh artefak modul sama byte-for-byte dengan
+salinannya di build root; tidak ditemukan namespace com.redowan dalam DEX.
+Tidak ada aset runtime baru yang perlu dikemas; pengemasan resources root tetap.
+
+| Source | Artefak | Entry point | Provider source tercakup | Library DEX |
+| --- | --- | --- | --- | --- |
+| 9kMovies | `build/9k-movies.cs3` | `com.moviro.NineKMoviesPlugin` | 2 | 192 class |
+| BanglaPlex | `build/bangla-plex.cs3` | `com.moviro.BanglaPlexPlugin` | 1 | 187 class |
+| BdixBdipTV | `build/bdix-bdip-tv.cs3` | `com.moviro.BdixBdipTVPlugin` | 2 | 9 class |
+| BdixCircleftp | `build/bdix-circleftp.cs3` | `com.moviro.CircleFtpPlugin` | 1 | 4 class |
+| BdixCloudTV | `build/bdix-cloud-tv.cs3` | `com.moviro.BDIXCloudTVPlugin` | 1 | 9 class |
+| BdixDflix | `build/bdix-dflix.cs3` | `com.moviro.DflixPlugin` | 2 | 9 class |
+| BdixDhakaFlix | `build/bdix-dhaka-flix.cs3` | `com.moviro.BdixDhakaFlixPlugin` | 4 | 9 class |
+| BdixRoarZone | `build/bdix-roar-zone.cs3` | `com.moviro.RoarZonePlugin` | 1 | 29 class |
+| CineDoze | `build/cine-doze.cs3` | `com.moviro.CineDozePlugin` | 1 | 190 class |
+| EmwBD | `build/emw-bd.cs3` | `com.moviro.EmwBDPlugin` | 1 | 188 class |
+| Mlsbd | `build/mlsbd.cs3` | `com.moviro.MlsbdPlugin` | 1 | 188 class |
+| MoviPK | `build/movi-pk.cs3` | `com.moviro.MoviPKPlugin` | 1 | 188 class |
+| Mp4Moviez | `build/mp4-moviez.cs3` | `com.moviro.Mp4MoviezPlugin` | 1 | 187 class |
+| TheMoviesFlix | `build/the-movies-flix.cs3` | `com.moviro.TheMoviesFlixPlugin` | 1 | 234 class |
+
+Pemeriksaan namespace/registrasi/dependency, metadata bahasa/path, inventaris source,
+referensi donation, whitespace file baru, serta `git diff --check` lulus. Source
+103 file dan katalog Inggris TheMoviesFlix terbukti tetap byte-for-byte. Tidak
+mengubah AGENTS.md, settings Gradle, workflow rilis, marker prompt, atau file sesi
+free-pi/freebuff. Artefak/cache tetap diabaikan Git; tidak melakukan commit/push.
+Peringatan SDK XML/deprecation/annotation Kotlin yang sudah ada tidak menggagalkan
+build/test. Tidak ada kendala toolchain tersisa.
+
+Tidak ada pengujian pemutaran Android atau akses login pribadi. Provider BDIX
+memerlukan jaringan ISP Bangladesh; CloudTV bahkan memakai IP privat. Keberhasilan
+kompilasi/fixture tidak membuktikan stream live dapat diakses dari runner.
+
+---
+
+# Riwayat migrasi snapshot source — 10 Desember 2026
 
 Status Git awal bersih. Snapshot aktual berisi **45 modul ekstensi, 219 file**:
 **44 provider** dan utilitas UI penilaian `Rate`; direktori `source/gradle`

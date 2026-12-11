@@ -1,0 +1,19 @@
+package com.moviro
+
+import com.moviro.lib.mp4moviez.*
+import com.moviro.lib.bdhosts.*
+
+import android.content.Context
+import com.lagradost.cloudstream3.plugins.CloudstreamPlugin
+import com.lagradost.cloudstream3.plugins.Plugin
+
+@CloudstreamPlugin
+class Mp4MoviezPlugin : Plugin() {
+    override fun load(context: Context) {
+        // All providers should be added in this manner. Please don't edit the providers list directly.
+        registerMainAPI(Mp4MoviezProvider())
+        registerExtractorAPI(StreamTapeSite())
+        registerExtractorAPI(StreamTapeToTld())
+        registerExtractorAPI(DoodLi())
+    }
+}

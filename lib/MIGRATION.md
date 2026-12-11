@@ -276,3 +276,57 @@ Seluruh import, callback, registry dan dependency pemakai diperbarui. Provider
 lama pemakai transitif Dood/OK.ru naik versinya (Anichin, CA3D, Yunshan-ID);
 pengemasan library/resources root tetap utuh. Library baru tidak mempunyai plugin
 entry point, release metadata atau dependency ke project provider.
+
+
+## Snapshot Bangladesh / India — 11 Desember 2026
+
+Inventaris lengkap: [MIGRATION-BD-INVENTORY.md](../MIGRATION-BD-INVENTORY.md).
+Pemetaan seluruh 14 modul / 20 provider: [MIGRATION.md](../MIGRATION.md).
+Basis audit aktif: commit 0293b94, implementasi saat ini, registrasi, dependency
+transitif dan suite test; clone lokal tidak mempunyai commit sebelum snapshot itu.
+
+| Host/protokol | Perbandingan sumber dan keputusan |
+| --- | --- |
+| GDFlix Mlsbd/CineDoze/TheMoviesFlix | Source berbeda penamaan/helper PixelDrain dan parameter callback yang tidak terpakai; request goto/token GET, R2, Workers Location, PixelDrain, Fast Cloud dan DriveBot sama. Satu `bdhosts.GDFlix`, semua alias tetap terdaftar. |
+| GDFlix 9kMovies | Parser dasar sama, tetapi hanya menerima link seekable: GET Range bytes=64-127 harus 206, JSON/HTML ditolak; PixelDrain probe bytes=0-15 boleh 200/206. `SeekableGDFlix` adalah konfigurasi parser bersama, bukan salinan parser. Instant DL, UA, DriveBot token/POST/session cookie dan label kualitas tetap. Registrasi alias 9k memakai policy yang sama. |
+| GDFlix BanglaPlex | Memakai selector div.text-center, speed-dl/mxgserver, request perantara R2/Pixeldrain dan loadExtractor pada host akhir. `BanglaGDFlix` tetap adapter terpisah karena kontrak/seleksi host berbeda. Semua domain io/vip/dev/cfd/new1–4/new10 tetap. |
+| HubCloud source 9k dan TheMoviesFlix | Satu parser gamerxyt/#download, Fast/10Gbps/PixelDrain; requireRange hanya pada adapter 9k. Source TheMoviesFlix tetap dapat mengembalikan direct tanpa probe, 10Gbps memakai Location. Signed URL/quality dipertahankan. |
+| MultiCloudLinks / GDxFiles Mlsbd + CineDoze | Satu implementasi `bdhosts.MultiCloud`: Turbo R2/Location + GDFlix fallback; GDx R2 completionUrl dan status completed/active. |
+| SaveLinks / FilePress iframe API | `bdhosts.DownloadNavigation`: GET/unlock text/plain POST dengan cookie/Host lama; FilePress /api/file/alternativeSource → iframe → registry. Bukan pengganti TmfSources/FilePress lama yang mempunyai kontrak lain. |
+| PasteURL/PasteTot dan StreamHG/Vibuxer | Satu per keluarga di bdhosts; form input POST, recursive registry, packed/plain MP4/HLS, subtitle, mirror rewriting dan referer tetap. Logging URL/payload asal tidak dimigrasikan agar signed token tidak masuk log. |
+| ECloud | Protokol /stream + /file, proxies gdmax/toxcloud/gofile, worker session ready, direct server dan Lulu fallback dipertahankan. Kebijakan unknown quality Googleusercontent tetap prioritas rendah, bukan disamakan dengan mirror seekable. |
+| BBUpload | Satu AJAX getdownload berdasarkan query v di authority input; XHR/referer, FileName quality dan URL download lengkap. |
+| Dood / StreamTape / MixDrop aliases | Adapter komposisi ke library global yang sudah aktif; tidak menyalin parser built-in/versi source. Alias input dipertahankan. Movearnpre/Morencius tetap turunan API VidHidePro sumber, karena library VidHide aktif hanya packed playlist. |
+| UploadFlix / WatchOnline | Form POST/cookie, title quality, direct Range probe, subtitle VTT; WatchOnline memverifikasi master/variant/TS sync byte, dengan HLS type dan UA/referer asli. |
+| CircleFTP | Pemetaan domain → IP, kedua callback domain/direct-IP dan header Connection close/Accept-Encoding identity berada di circleftp. |
+| BDIX live / Dflix / DhakaFlix | Player iframe/base64 → fmp4 M3U di bdix, liveServer fallback tetap; callback live M3U8 berbeda dari direct VIDEO Dflix/Dhaka. Katalog channel/season/search tetap di provider. |
+| RoarZone Emby | Satu instance sesi dipakai katalog dan resolver: public guest (tanpa password pribadi), mutex, retry 401, PlaybackInfo POST + fallback item, HLS/direct container/MediaSourceId/token, subtitle text stream dan label kualitas/ukuran. DTO ada di library; tidak ada dependency balik. |
+
+Implementasi aktif TheMoviesFlix mfx/drive pages serta TmfNet/TmfSources dan host
+FastDL/VCloud/VegaDrive/FilePress dipertahankan. Katalog Hindi ditambahkan ke plugin
+sama tanpa mengubah payload episode lama (pipe/newline). Versi provider 2 → 3;
+path berubah en → all agar metadata bahasa sesuai kedua katalog. Tidak ada pemakai
+lain dari library themoviesflix; provider lama lain tidak berubah artefaknya.
+
+Build root tetap memasukkan DEX library transitif dan resources. Tidak ada library
+baru yang mempunyai MainAPI, @CloudstreamPlugin, metadata provider atau task rilis.
+
+
+Perbandingan terhadap resolver aktif lain juga mempertahankan perbedaannya:
+`vegamovies.VegaSources`/`justplay.VegaMoviesSite` memakai tombol Generate dan
+filter arsip; `hdhub4u.HdhubSources` memakai label FSL/T3/Buzz/Instant dan fallback
+scope; `rareanimesindia` memakai fslv2 + redirect pixel.hubcloud.ist, kualitas unknown
+dan UA khusus. Jalur source gamerxyt/#download + Range probe tidak membuktikan
+kontrak-kontrak itu setara, sehingga resolver lama beserta seluruh pemakainya tetap.
+`arabichosts.StreamHgExtractor` memakai origin headers, ranking hls4/hls2/hls3/hls,
+satu HLS melalui generator, dan fallback MP4 720p. Varian Bangla memerlukan mirror
+rewriting, seluruh MP4/HLS + VTT dan referer halaman embed; keduanya dipertahankan
+sebagai adapter protokol berbeda tanpa mengubah artefak provider Arab lama.
+
+Fixture offline baru menguji request dan hasil callback untuk GDFlix/direct +
+DriveBot cookie/token, Range 206/200/HTML/relative redirect, UploadFlix form/cookie,
+WatchOnline master/variant/segment + subtitle, SaveLinks text POST, BBUpload AJAX,
+Bangla indirect R2/Speed-DL, StreamHG HLS+MP4+VTT, MultiCloud/GDx status, ECloud
+proxy/worker/priority, CloudTV base64, CircleFTP IP/header, dan RoarZone 401 session
+refresh/PlaybackInfo fallback/subtitle/direct+HLS. Test runtime serialization dan
+cryptography hanya dipakai API CloudStream dalam JVM, bukan dependency plugin.
