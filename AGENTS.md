@@ -78,6 +78,43 @@ src/all/ : bilibili-tv, movy
 - Pertahankan header, cookie, referer, subtitle, kualitas, serta track audio
   saat mengubah resolver atau konversi callback bersama.
 
+### Aturan wajib migrasi dan penggabungan extractor
+
+- Anggap kode aktif di `src/`, `lib/`, riwayat Git, dan seluruh call site sebagai
+  sumber perilaku produksi. Folder `source/`, arsip, hasil ekspor, dan salinan
+  tempel hanya bahan pembanding: versinya mungkin lebih lama atau kehilangan
+  perbaikan yang sudah ada. Jangan memilih implementasi hanya karena terlihat
+  lebih baru, lebih panjang, atau berada di folder bernama `source`.
+- Sebelum mengganti atau menggabungkan extractor, periksa `git log`/diff historis,
+  semua implementasi terkait, provider yang memanggilnya, dependency transitif,
+  plugin registration, dan test/fixture yang sudah ada. Catat perilaku aktif yang
+  tidak boleh hilang sebelum mengedit.
+- Buat perbandingan varian per host/protokol sebelum menggabungkan. Periksa URL
+  halaman/embed/API, alias domain dan bentuk ID, GET/POST serta body, query/token,
+  redirect/cookie, User-Agent/Origin/Referer/header, enkripsi/challenge, format
+  MP4/HLS/DASH/range, pemetaan kualitas, subtitle, audio track, WebView, dan
+  fallback. Nama class atau host yang sama tidak membuktikan kontrak server sama.
+- Jangan menyalin satu versi lama secara utuh di atas kode aktif dan jangan
+  menghapus jalur lama hanya agar implementasi terlihat seragam. Gabungkan
+  perilaku yang setara secara bertahap; pertahankan adapter atau fallback
+  provider-spesifik bila urutan server, key, header, atau kebijakan kualitas
+  memang berbeda. Hapus jalur lama hanya setelah semua call site dan varian
+  didukung oleh implementasi pengganti serta regression test.
+- Pertahankan kontrak playback sampai ke callback: URL lengkap dan query bertanda
+  tangan, kualitas, tipe link, referer/header, subtitle, audio track, dan error
+  yang bermakna. Jangan menurunkan DASH/HLS/MP4 menjadi format generik, membuang
+  header, atau mengubah redirect/range tanpa bukti dan test untuk setiap pemakai.
+- Tambahkan atau perbarui fixture terpisah untuk setiap perbedaan protokol dan
+  regresi yang ditemukan. Utamakan data offline yang disanitasi; test harus
+  memeriksa request serta hasil callback, termasuk URL relatif, query encoding,
+  header, redirect, subtitle/audio, kualitas, dan fallback yang relevan. Jangan
+  bergantung pada situs live untuk membuktikan migrasi.
+- Jika versi aktif dan salinan sumber bertentangan atau bukti belum cukup, jangan
+  memilih diam-diam atau menghapus implementasi yang sudah berfungsi. Pertahankan
+  jalur kompatibilitas, dokumentasikan perbedaannya di `lib/MIGRATION.md`, lalu
+  jelaskan varian yang belum dapat diverifikasi. Naikkan versi setiap provider
+  yang perilaku atau artefaknya berubah melalui dependency langsung/transitif.
+
 ## Build & verifikasi
 
 Untuk perubahan Kotlin, dependency, konfigurasi build, atau aset runtime,
