@@ -18,23 +18,25 @@ class Mp4uploadExtractor(private val client: OkHttpClient = com.moviro.lib.core.
     @Suppress("DEPRECATION")
     fun resolveStreams(url: String, headers: Headers, prefix: String = "", suffix: String = ""): List<StreamResult> {
         val newHeaders = headers.newBuilder()
-            .set("referer", REFERER)
+            .set("referer", headers["Referer"] ?: REFERER)
             .build()
 
-        val doc = client.newCall(getRequest(url, newHeaders)).execute().asJsoup()
+        val origin = java.net.URI(url).let { "${it.scheme}://${it.host}" }
+        val id = Regex("""/(?:embed-)?([A-Za-z0-9]{10,})(?:\.html)?""").find(java.net.URI(url).path)?.groupValues?.get(1)
+        val embedUrl = id?.let { "$origin/embed-$it.html" } ?: url
+        val doc = client.newCall(getRequest(embedUrl, newHeaders)).execute().asJsoup()
 
-        val script = doc.selectFirst("script:containsData(eval):containsData(p,a,c,k,e,d)")?.data()
-            ?.let(JsUnpacker::unpackAndCombine)
-            ?: doc.selectFirst("script:containsData(player.src)")?.data()
-            ?: return emptyList()
+        val script = doc.select("script").joinToString("\n") {
+            val raw = it.data()
+            if (raw.contains("eval")) runCatching { JsUnpacker.unpackAndCombine(raw) }.getOrNull() ?: raw else raw
+        }
 
-        val videoUrl = script.substringAfter(".src(").substringBefore(")")
-            .substringAfter("src:").substringAfter('"').substringBefore('"')
+        val videoUrl = Mp4UploadPage.videoUrl(script, embedUrl) ?: return emptyList()
 
         val resolution = QUALITY_REGEX.find(script)?.groupValues?.let { "${it[1]}p" } ?: "Unknown resolution"
         val quality = "${prefix}Mp4Upload - $resolution$suffix"
 
-        return listOf(StreamResult(videoUrl = videoUrl, videoTitle = quality, headers = newHeaders))
+        return listOf(StreamResult(videoUrl = videoUrl, videoTitle = quality, headers = newHeaders.newBuilder().set("Referer", embedUrl).build()))
     }
 
     companion object {

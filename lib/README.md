@@ -109,3 +109,25 @@ Test fixture tambahan, tanpa akun atau kredensial pribadi:
 Fixture memeriksa AES envelope/plain/invalid, metadata Arab, signed query,
 prioritas server, relative URL, escaped player sources, Packer lama dan parser
 VidMoly single/double quote/multiline.
+
+
+## Snapshot source 44 provider
+
+Pemetaan terbaru tersedia di [MIGRATION.md root](../MIGRATION.md). `arabichosts`
+menyediakan `UniversalExtractor.extract(url, referer, subtitleCallback, callback,
+serverName)` serta adapter host/alias bersama. `arabicmega.ArabicMegaNzExtractor`
+memakai server `megaextractor`; `MegaPublicLink.normalize` mempertahankan format
+kunci lama. `earnvids.EarnVidsResolver.extract(pageUrl, mainReferer)` adalah adapter
+URL langsung untuk katalog yang memerlukan hasil tunggal; callback extractor
+normal tetap tersedia.
+
+Provider baru memanggil `*Playback` library masing-masing. UI settings yang
+membutuhkan model katalog tetap di provider, dan UI bersama tanpa dependency
+balik berada di library. Library mengembalikan domain hasil redirect melalui
+setter provider; katalog dan playback berbagi sesi yang sama.
+
+Test snapshot ini:
+
+```bash
+./gradlew --no-daemon :lib:arabichosts:testDebugUnitTest :lib:arabicmega:testDebugUnitTest :lib:doodextractor:testDebugUnitTest :lib:mixdropextractor:testDebugUnitTest :lib:streamtapeextractor:testDebugUnitTest :lib:mp4uploadextractor:testDebugUnitTest :lib:earnvids:testDebugUnitTest :lib:megaextractor:testDebugUnitTest :lib:spacetoongo:testDebugUnitTest :lib:core:testDebugUnitTest :lib:playlistutils:testDebugUnitTest :lib:googledriveextractor:testDebugUnitTest
+```

@@ -1,3 +1,183 @@
+# Migrasi snapshot source terbaru — 10 Desember 2026
+
+Status Git awal bersih. Snapshot aktual berisi **45 modul ekstensi, 219 file**:
+**44 provider** dan utilitas UI penilaian `Rate`; direktori `source/gradle`
+adalah wrapper asal. Inventaris file/hashes/deklarasi/metadata sebelum perubahan:
+[MIGRATION-CURRENT-INVENTORY.md](MIGRATION-CURRENT-INVENTORY.md).
+Snapshot Arab 13 modul dan snapshot 38 modul di bawah merupakan riwayat, bukan
+inventaris bahan saat ini. `source/` dipertahankan; hanya donation OscarTV dibersihkan.
+
+Hasil: **40 provider baru + 4 penggabungan** ke modul yang sudah ada, sehingga
+terdapat **115 modul provider**. Replaymatch mengikuti bahasa `en`; 43 provider
+sumber lainnya `ar`. Modul baru versi 2, author ExtremeBoy, status beta 3;
+Cimatn dan OscarTV tetap status broken 0 sesuai sumber. Empat modul gabungan naik
+2 → 3. Metadata tipe media mengikuti `supportedTypes`, termasuk gabungan tipe
+lama; icon memakai favicon situs. Tidak ada perubahan settings, build root,
+AGENTS, prompt, atau workflow rilis.
+
+| Asal | Tujuan | Status / kemampuan |
+| --- | --- | --- |
+| `source/5TV` | `src/ar/5tv` | Baru, versi 2; katalog, AJAX episode, pemilihan server dan callback stream. |
+| `source/Aflaam` | `src/ar/aflaam` | Baru, versi 2; kartu film/serial, kualitas, halaman watch dan iframe. |
+| `source/Aia2tv 2` | `src/ar/asia2tv` | Baru, versi 2; katalog drama Asia, episode dan server. |
+| `source/Akwam` | `src/ar/akwam` | Baru, versi 2; domain redirect, season/episode, kualitas dan download. |
+| `source/Alooytv` | `src/ar/alooy-tv` | Baru, versi 2; discovery domain, homepage paralel, episode dan video/source. |
+| `source/Anim3rb` | `src/ar/anime3rb` | Baru, versi 2; sesi Cloudflare, vid3rb player, kualitas dan header; builder link diperbaiki agar header/referer benar-benar diterapkan. |
+| `source/Anime-Phoenix` | `src/ar/anime-phoenix` | Baru, versi 2; katalog anime, solver Cloudflare, pergantian domain dan pemilihan player. |
+| `source/Anime4up` | `src/ar/anime4up` | Baru, versi 2; katalog anime, AJAX, MegaMax/Share4Max, server paralel dan MEGA. |
+| `source/AnimeRift` | `src/ar/anime-rift` | Baru, versi 2; registrasi publik Firebase/perangkat, cache, katalog dan API stream. |
+| `source/Animerco` | `src/ar/animerco` | Baru, versi 2; AJAX server, subtitle, Videa/Mail.ru/YonaPlay, EarnVids dan fallback; callback channel tanpa runBlocking. |
+| `source/Animewitcher` | `src/ar/anime-witcher` | Baru, versi 2; Algolia/Firestore, episode, server words, redirect dan settings. |
+| `source/Bristege` | `src/ar/bristege` | Baru, versi 2; katalog serial, episode dan server. |
+| `source/Carateen` | `src/ar/carateen` | Digabung, versi 3; API SP/TG/live baru + katalog/deep-link SP/VOD/Pegasus lama dalam satu plugin. |
+| `source/Cee` | `src/ar/cee` | Baru, versi 2; katalog Cinemana, aktor/season dan transcoddedFiles. |
+| `source/CimaClub` | `src/ar/cima-club` | Baru, versi 2; katalog film/serial, episode dan iframe. |
+| `source/Cimalight` | `src/ar/cimalight` | Baru, versi 2; katalog, sesi challenge dan dispatcher host bersama. |
+| `source/Cimatn` | `src/ar/cimatn` | Baru, versi 2; katalog/API dan server; status broken 0 sumber tetap dipertahankan. |
+| `source/Egy` | `src/ar/egy-watch` | Baru, versi 2; host config, katalog, season/episode dan API video. |
+| `source/Egydead` | `src/ar/egydead` | Baru, versi 2; sesi Cloudflare, katalog/episode, MegaMax dan dispatcher. |
+| `source/Elif` | `src/ar/elif` | Baru, versi 2; katalog, solver Cloudflare dan stream. |
+| `source/Faselhd` | `src/ar/fasel-hdx` | Digabung, versi 3; katalog/paginasi/settings sumber + FaselHDX lama, prewarm/Cloudflare/WebView, timeout dan saved-link lama. |
+| `source/Krmzy` | `src/ar/krmzy` | Baru, versi 2; katalog, referer fallback dan player Packer. |
+| `source/LarozaTv` | `src/ar/laroza-tv` | Baru, versi 2; katalog/paginasi pencarian, parser player dan dispatcher. |
+| `source/Lodynet` | `src/ar/lody-net` | Baru, versi 2; katalog, Inertia/StreamP2P dan server. |
+| `source/MyCimaProvider` | `src/ar/my-cima` | Baru, versi 2; katalog, season/episode, server, domain redirect dan dispatcher. |
+| `source/OscarTv` | `src/ar/oscar-tv` | Baru, versi 2; katalog IPTV, payload, kualitas dan header; status 0 tetap; donation dibuang. |
+| `source/Replaymatch` | `src/en/replaymatch` | Baru, versi 2; katalog replay olahraga, pagination, preferensi dan player. |
+| `source/Shahid4u` | `src/ar/shahid4u` | Digabung, versi 3; domain/katalog/server baru + katalog Anime dan parser lama; registry FastVid/FastVed tetap. |
+| `source/Shahidwbas` | `src/ar/shahid-w-bas` | Baru, versi 2; katalog, episode dan iframe. |
+| `source/Syria-live` | `src/ar/syria-live` | Baru, versi 2; jadwal pertandingan, channel, cache dan stream. |
+| `source/TVgarden` | `src/ar/tv-garden` | Baru, versi 2; negara/channel/sumber, live langsung dan registry YouTube. |
+| `source/Topcinema` | `src/ar/topcima` | Digabung, versi 3; katalog/player sumber + Topcima lama, Vidtube/Packer dan WebView dalam satu plugin. |
+| `source/TukTukcima` | `src/ar/tuk-tuk-cima` | Baru, versi 2; katalog, Inertia/StreamP2P, Videoland dengan header Android/CDN asal. |
+| `source/TuniflexBlog` | `src/ar/tuniflex-blog` | Baru, versi 2; Blogger feed, season, episode dan player. |
+| `source/Tuniflix` | `src/ar/tuniflix` | Baru, versi 2; katalog, Inertia dan iframe. |
+| `source/Viu` | `src/ar/viu` | Baru, versi 2; token aplikasi publik, katalog, detail, subtitle dan kualitas. |
+| `source/Vodu` | `src/ar/vodu` | Baru, versi 2; katalog, API kualitas dan subtitle. |
+| `source/Wecima` | `src/ar/wecima` | Baru, versi 2; katalog, season/episode, AJAX dan dispatcher. |
+| `source/Witanime` | `src/ar/witanime` | Baru, versi 2; sesi engine/cookie, gate/token server, MEGA dan host tambahan. |
+| `source/Yacintv` | `src/ar/yacine-tv` | Baru, versi 2; Firebase/public installation, settings dan API channel. |
+| `source/Youtube` | `src/ar/youtube` | Baru, versi 2; katalog, playlist/Shorts, pagination, settings dan preferensi asal; playback memakai YouTube bersama dengan HLS/DASH/audio/subtitle. |
+| `source/cinemana` | `src/ar/cinemana` | Baru, versi 2; katalog/aktor/season, dynamic host cache, preferensi dan transcoddedFiles. |
+| `source/dima-toon` | `src/ar/dima-toon` | Baru, versi 2; katalog, template/load-more, episode dan player. |
+| `source/eseek` | `src/ar/qeseh` | Baru, versi 2; katalog drama, payload server dan Dailymotion. |
+| `source/Rate` | Tidak diterbitkan | UI penilaian plugin yang membuka dialog dan mengembalikan homepage kosong; tidak menyediakan film, episode atau stream. Dipertahankan sebagai utilitas sumber, bukan provider kosong. |
+| `source/gradle` | Tidak diimpor | Wrapper/toolchain asal, bukan runtime provider/library. |
+
+FaselHD/FaselHDX dan TopCinema/Topcima adalah keluarga situs/domain yang sama;
+varian katalog dipertahankan di **satu** plugin per keluarga. Pilihan kategori
+meneruskan pagination/request ke implementasi asal, pencarian mencakup kedua
+katalog, detail menerima URL lama, dan playback mencoba resolver alternatif bila
+belum ada callback. Pengaturan FaselHD tetap mengatur implementasi sumbernya.
+Carateen menyediakan kategori arsip, SP/TG/live dan kedua bentuk payload lama;
+Shahid4u mempertahankan Anime, kategori arsip serta fallback lama. Dima-Toon dan
+StarDima adalah domain/katalog berbeda sehingga tetap terpisah.
+
+## Library, deduplikasi dan dependency
+
+Seluruh ekstraksi player/host/payload sumber berada di `lib/`; provider menyimpan
+katalog dan meneruskan `loadLinks`. Sesi/cookie/request helper yang dibagi katalog
+serta playback memakai instance library yang sama. URL/nama provider diteruskan
+melalui getter; redirect domain memakai setter kembali ke provider. Constructor
+preferensi/konteks tetap menerima instance asli. Tidak ada dependency library ke
+provider, entry point plugin library, atau framework/build system asal.
+
+Keputusan per-host lengkap: [lib/MIGRATION.md](lib/MIGRATION.md#snapshot-source-44-provider).
+`arabichosts` menggabungkan tujuh salinan keluarga dispatcher, metadata kualitas,
+AES dan parser host; `arabicmega` memakai server MEGA bersama, termasuk adapter
+kunci raw AES lama. Dood, OK.ru, MixDrop, StreamTape dan Mp4Upload memakai library
+global setelah kemampuan sumber digabung; Mail.ru, Videa, Videas/4Shared/GoFile
+serta EarnVids juga tidak disalin per-provider. Algoritme/protokol berbeda
+(legacy YonaPlay vs session API, Vidstack vs Byse, atau challenge per-situs)
+tetap sebagai jalur berbeda dengan alasan teknis, bukan dipilih berdasarkan
+panjang file. Semua sumber tetap dapat diaudit di `source/`.
+
+Provider lama yang ikut berubah karena library transitif: Anichin **4 → 5**,
+CA3D **3 → 4**, Yunshan-ID **3 → 4**. Shahid4u sudah naik **2 → 3** sebagai
+penggabungan dan pemakai EarnVids. Tidak ada versi lama diturunkan.
+
+Dependency Android UI Material/AppCompat/Preference hanya pada pemakai settings
+atau challenge. Serialization JSON memakai `compileOnly`, karena runtime/API
+CloudStream sudah menyediakannya dan sumber memakai parser JSON eksplisit,
+bukan serializer plugin. NewPipe internals pada Yextractor sumber diganti API
+YouTube Moviro yang sudah tersedia (adaptive audio/MPD/HLS/subtitle), sehingga
+tidak menambah dependency aplikasi/NewPipe. Tidak ada dependency eksternal runtime
+baru selain keluarga UI yang sudah digunakan modul repo lain. Wrapper, aset logo
+icon lokal, dan manifest asal tidak dipakai sebagai build system Moviro.
+
+## Donation dan preservasi sumber
+
+OscarTV mempunyai satu konstanta `DONATE`, tombol pembayaran `creators.sa`, dan
+caption khusus dukungan donation. Ketiganya dibuang dari source dan runtime;
+dialog atribusi pengembang dan tautan Telegram tetap tersedia. Tidak ada file
+bahan migrasi lain, LICENSE/NOTICE/atribusi, atau wrapper asal yang dihapus.
+Logging debug yang dapat membawa URL bertanda tangan/cookie/token di hasil
+migrasi dibuang. Tidak digunakan akun atau kredensial pribadi.
+
+## Verifikasi snapshot 44 provider
+
+HASIL_VERIFIKASI
+
+### Pemeriksaan HTTP publik
+
+GET tanpa akun, User-Agent browser, timeout 12 detik dan sampel respons paling
+banyak 4096 byte dilakukan pada URL utama literal sumber. **22 HTTP 200,
+15 HTTP 403, satu 404, satu 301**, empat kegagalan transport/DNS dan satu URL
+utama yang dihitung saat runtime sehingga tidak diminta langsung. Status 200
+hanya menunjukkan server merespons; halaman bisa berupa challenge/landing page.
+Tidak dilakukan login, tes perangkat, atau pemutaran video.
+
+| Sumber | HTTP / kendala |
+| --- | --- |
+| `5TV` | 200 |
+| `Aflaam` | 200 |
+| `Aia2tv 2` | 200 |
+| `Akwam` | 200 |
+| `Alooytv` | 200 |
+| `Anim3rb` | 403 |
+| `Anime-Phoenix` | 403 |
+| `Anime4up` | 200 |
+| `AnimeRift` | 404 |
+| `Animerco` | 403 |
+| `Animewitcher` | 200 |
+| `Bristege` | 200 |
+| `Carateen` | 403 |
+| `Cee` | URLError: <urlopen error timed out> |
+| `CimaClub` | 200 |
+| `Cimalight` | 403 |
+| `Cimatn` | 200 |
+| `Egy` | mainUrl dihitung saat runtime; tidak diminta langsung |
+| `Egydead` | 403 |
+| `Elif` | 403 |
+| `Faselhd` | 200 |
+| `Krmzy` | 200 |
+| `LarozaTv` | 301 |
+| `Lodynet` | 200 |
+| `MyCimaProvider` | 403 |
+| `OscarTv` | 200 |
+| `Replaymatch` | 200 |
+| `Shahid4u` | 403 |
+| `Shahidwbas` | 403 |
+| `Syria-live` | 200 |
+| `TVgarden` | 200 |
+| `Topcinema` | 403 |
+| `TukTukcima` | 403 |
+| `TuniflexBlog` | 200 |
+| `Tuniflix` | 403 |
+| `Viu` | 200 |
+| `Vodu` | URLError: <urlopen error [Errno 101] Network is unreachable> |
+| `Wecima` | 403 |
+| `Witanime` | 403 |
+| `Yacintv` | URLError: <urlopen error [Errno -2] Name or service not known> |
+| `Youtube` | 200 |
+| `cinemana` | URLError: <urlopen error timed out> |
+| `dima-toon` | 200 |
+| `eseek` | 200 |
+
+---
+
+# Riwayat snapshot Arab 13 modul
+
 # Migrasi ekstensi source ke Moviro
 
 ## Bahan saat ini: provider Arab

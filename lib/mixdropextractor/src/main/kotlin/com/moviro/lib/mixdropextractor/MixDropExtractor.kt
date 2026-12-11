@@ -31,15 +31,14 @@ class MixDropExtractor(private val client: OkHttpClient = com.moviro.lib.core.ex
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36",
         )
         val doc = client.newCall(getRequest(url, headers)).execute().asJsoup()
-        val unpacked = doc.selectFirst("script:containsData(eval):containsData(MDCore)")
-            ?.data()
-            ?.let(Unpacker::unpack)
-            ?: return emptyList()
+        val scripts = doc.select("script").joinToString("\n") { script ->
+            val raw = script.data()
+            if (raw.contains("eval")) runCatching { Unpacker.unpack(raw) }.getOrNull() ?: raw else raw
+        }
+        val unpacked = scripts.replace("\\/", "/")
+        val videoUrl = MixDropPage.videoUrl(unpacked, url) ?: return emptyList()
 
-        val videoUrl = "https:" + unpacked.substringAfter("Core.wurl=\"")
-            .substringBefore("\"")
-
-        val subs = unpacked.substringAfter("Core.remotesub=\"").substringBefore('"')
+        val subs = Regex("""(?:MD)?Core\.remotesub\s*=\s*['"]([^'"]+)['"]""").find(unpacked)?.groupValues?.get(1).orEmpty()
             .takeIf(String::isNotBlank)
             ?.let { listOf(MediaTrack(URLDecoder.decode(it, "utf-8"), "sub")) }
             ?: emptyList()

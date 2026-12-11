@@ -1,12 +1,13 @@
 package com.moviro
 
-import android.content.Context
+import com.moviro.lib.topcinema.*
 import com.lagradost.cloudstream3.plugins.CloudstreamPlugin
 import com.lagradost.cloudstream3.plugins.Plugin
+import android.content.Context
 
 @CloudstreamPlugin
 class TopcimaPlugin : Plugin() {
     override fun load(context: Context) {
-        registerMainAPI(Topcima())
+        registerMainAPI(TopcimaProvider(TopCinemaProvider(), Topcima()))
     }
 }

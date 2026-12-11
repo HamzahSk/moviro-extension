@@ -15,25 +15,14 @@ class StreamTapeExtractor(private val client: OkHttpClient = com.moviro.lib.core
         StreamTapeExtractor(com.moviro.lib.core.withReferer(client, referer)).resolveStreams(url)
 
     fun resolveStream(url: String, quality: String = "Streamtape", subtitleList: List<MediaTrack> = emptyList()): StreamResult? {
-        val baseUrl = "https://streamtape.com/e/"
-        val newUrl = if (!url.startsWith(baseUrl)) {
-            // ["https", "", "<domain>", "<???>", "<id>", ...]
-            val id = url.split("/").getOrNull(4) ?: return null
-            baseUrl + id
-        } else {
-            url
-        }
-
+        val origin = java.net.URI(url).let { "${it.scheme}://${it.host}" }
+        val id = Regex("""/(?:e|v)/([A-Za-z0-9_-]+)""").find(url)?.groupValues?.get(1) ?: return null
+        val newUrl = "$origin/e/$id/"
         val document = client.newCall(getRequest(newUrl)).execute().asJsoup()
-        val targetLine = "document.getElementById('robotlink')"
-        val script = document.selectFirst("script:containsData($targetLine)")
-            ?.data()
-            ?.substringAfter("$targetLine.innerHTML = '")
-            ?: return null
-        val videoUrl = "https:" + script.substringBefore("'") +
-            script.substringAfter("+ ('xcd").substringBefore("'")
+        val videoUrl = StreamTapePage.videoUrl(document.html()) ?: return null
+        val headers = okhttp3.Headers.headersOf("Referer", newUrl, "User-Agent", "Mozilla/5.0")
+        return StreamResult(videoUrl = videoUrl, videoTitle = quality, headers = headers, subtitleTracks = subtitleList)
 
-        return StreamResult(videoUrl = videoUrl, videoTitle = quality, subtitleTracks = subtitleList)
     }
 
     fun resolveStreams(url: String, quality: String = "Streamtape", subtitleList: List<MediaTrack> = emptyList()): List<StreamResult> = resolveStream(url, quality, subtitleList)?.let(::listOf).orEmpty()

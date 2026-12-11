@@ -23,12 +23,12 @@ class DoodExtractor(private val client: OkHttpClient = com.moviro.lib.core.extra
         externalSubs: List<MediaTrack> = emptyList(),
     ): StreamResult? {
         return runCatching {
-            val response = client.newCall(getRequest(url)).execute()
+            val response = client.newCall(getRequest(url, doodHeaders(getBaseUrl(url)))).execute()
             val newUrl = if (redirect) response.request.url.toString() else url
 
             val doodHost = getBaseUrl(newUrl)
             val content = response.body.string()
-            if (!content.contains("'/pass_md5/")) return null
+            val passPath = DoodPage.passPath(content) ?: return null
 
             // Obtener la calidad del título de la página
             val extractedQuality = Regex("\\d{3,4}p")
@@ -43,7 +43,7 @@ class DoodExtractor(private val client: OkHttpClient = com.moviro.lib.core.extra
             ).joinToString(" - ")
 
             // Obtener el hash MD5
-            val md5 = doodHost + (Regex("/pass_md5/[^']*").find(content)?.value ?: return null)
+            val md5 = doodHost + passPath
             val token = md5.substringAfterLast("/")
             val randomString = createHashTable()
             val expiry = System.currentTimeMillis()
@@ -52,7 +52,7 @@ class DoodExtractor(private val client: OkHttpClient = com.moviro.lib.core.extra
             val videoUrlStart = client.newCall(
                 getRequest(
                     md5,
-                    Headers.headersOf("referer", newUrl),
+                    doodHeaders(doodHost).newBuilder().set("Referer", newUrl).set("X-Requested-With", "XMLHttpRequest").build(),
                 ),
             ).execute().body.string()
             val videoUrl = "$videoUrlStart$randomString?token=$token&expiry=$expiry"
@@ -86,7 +86,7 @@ class DoodExtractor(private val client: OkHttpClient = com.moviro.lib.core.extra
 
     // Método para obtener headers personalizados
     private fun doodHeaders(host: String) = Headers.Builder().apply {
-        add("User-Agent", "Mozilla/5.0")
+        add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
         add("Referer", "${host.trimEnd('/')}/")
     }.build()
 }

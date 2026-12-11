@@ -243,3 +243,36 @@ Tidak ditemukan donation pada bahan source Arab atau runtime. Bahan source,
 atribusi, contoh resource dan Gradle Wrapper asal dipertahankan tanpa dipakai
 build Moviro. Perintah build/test, pemeriksaan DEX dan keterbatasan HTTP/perangkat
 dicatat pada bagian verifikasi snapshot saat ini di [MIGRATION.md](../MIGRATION.md).
+
+
+## Snapshot source 44 provider
+
+Inventaris [file sumber](../MIGRATION-CURRENT-INVENTORY.md) dan
+[pemetaan provider/verifikasi](../MIGRATION.md) merujuk snapshot 219 file saat ini.
+Snapshot Arab 13 modul di atas tetap sebagai riwayat.
+
+| Keluarga / sumber | Keputusan runtime dan kemampuan yang dipertahankan |
+| --- | --- |
+| UniversalExtractor Anime4up/Egydead/LarozaTv/Shahid4u, Extractor MyCima/Cimalight/Wecima | Satu `arabichosts`: versi dengan kualitas hint-priority, normalisasi URL, base64 whitespace dan invalid hex yang aman, semua domain/alias. Legacy Packer count/dictionary mismatch dari versi lama digabung sebagai fallback; bukan dihapus demi parser yang lebih ketat. |
+| Dood/Playmogo/MyVidPlay | `doodextractor` global: redirect/referer/cookie, title quality dan subtitle lama tetap; pass_md5 single/double quote dan request XHR/UA sumber digabung. Adapter nama/domain tidak menyimpan parser duplikat. Playmogo nekopoi tetap mempunyai protokol/token berbeda dan tidak diganti. |
+| OK.ru | `okruextractor` global: metadata object/string, semua kualitas MP4/HLS/DASH lama; videoembed, elemen data-options umum dan hlsMasterPlaylistUrl sumber ditambahkan. |
+| StreamTape | `streamtapeextractor`: mirror input dipertahankan; robotlink/ideoolink single/double quote, concat/substring, query &stream, header dan subtitle dipertahankan. Parser pure diuji fixture. |
+| MixDrop | `mixdropextractor`: packed/plain, single/double quote, URL relatif/protocol-relative dan remote subtitles; header dan subtitle eksternal lama tetap. |
+| Mp4Upload | `mp4uploadextractor`: embed normalisasi, player.src kedua jenis quote/direct fallback, kualitas HEIGHT, signature dan referer input/embed. |
+| MEGA Anime4up/Witanime | Dua proxy/socket AES CTR duplikat dibuang dari runtime baru. `arabicmega` menormalisasi file/embed/hash domain .nz/.co.nz dan raw AES 16-byte menjadi wire key 32-byte ekuivalen dengan nonce nol. Server `megaextractor` bersama mempertahankan Range/HEAD/CTR, media dimuat saat player membaca; test server 9 kasus dan adapter 3 kasus. |
+| EarnVids Animerco/Lodynet/Replaymatch | Parser global `earnvids`, API langsung `EarnVidsResolver.extract`; header khusus fdewsdc, ranking hls4/hls/hls2/hls3/file, relative signed query dan unpack empat lapis tetap. Dua salinan yang tidak dipakai tidak dikemas lagi. |
+| Mail.ru Animerco/Witanime | `arabichosts/MailruExtractor`: metadata nullable, id tanpa query, video_key cookie, HLS/MP4 dan kualitas. |
+| Videa Animerco/Witanime/Universal | `ArabicVideaExtractor`: nonce/RC4 portable, XML plain/encrypted, single/double quote nonce, semua kualitas, signed md5/expiry, referer. Parser malformed ditolak, bukan mengakses indeks tidak valid. |
+| Videas/4Shared/GoFile Witanime/Universal | `arabichosts/WitAnimeHosts`: Videas opening/config, domain .fr/.com, semua asset HLS/MP4 dan subtitle; 4Shared lebih banyak bentuk URL dan protocol-relative; GoFile dynamic token serta static token fallback, children object/array/file, cookie dan pemilahan arsip. |
+| Google Drive Witanime | Memakai `googledriveextractor.GoogleDriveExtractor` global dengan form confirmation/cookie, menggantikan direct URL tunggal tanpa pemeriksaan. |
+| Videoland TukTukcima/Universal | Parser shared `arabichosts` dengan HLS .txt/.m3u8 dan MP4; adapter TukTuk tetap menambah header Android/client-hints/CDN sumber. |
+| YonaPlay | Legacy `_E` + sources/api AES-GCM dan session/init-session API Witanime tetap dua jalur karena kontrak server/kunci berbeda. DotPlay dipakai bersama, bukan menyalin parser lain. |
+| Vidstack/UPNShare/StreamP2P/RPM, MegaMax, Byse | Tetap adapter khusus `arabichosts` karena protokol API, key derivation, Inertia/subtitle, leech/mirror, POW dan alias berbeda dari resolver lama. Implementasi library lama tetap tersedia untuk pemakai lama; tidak ditimpa versi yang lebih sempit. |
+| Cloudflare solver per-situs | Dipindah ke library pemakai; variasi cookies/finalUrl, UA, UI WebView, mutex/prewarm dan persist-domain mengikuti kontrak masing-masing. FaselHDX lama tetap tersedia dalam modul gabungan yang sama. |
+| YouTube | Pakai `youtubeextractor` yang sudah ada, tanpa NewPipe app internals. Adaptive DASH/audio, HLS, progressive dan subtitle global dipertahankan; katalog/settings/Shorts asal tetap di provider. |
+| Carateen AES envelope | Memakai `spacetoongo.SpaceToonEnvelope`, termasuk JSON array/plain dan ciphertext hex, sehingga tidak ada decoder AES duplikat pada provider baru. |
+
+Seluruh import, callback, registry dan dependency pemakai diperbarui. Provider
+lama pemakai transitif Dood/OK.ru naik versinya (Anichin, CA3D, Yunshan-ID);
+pengemasan library/resources root tetap utuh. Library baru tidak mempunyai plugin
+entry point, release metadata atau dependency ke project provider.

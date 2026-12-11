@@ -4,3 +4,5 @@ dependencies {
     api(project(":lib:core"))
     implementation(project(":lib:unpacker"))
 }
+
+dependencies { testImplementation("junit:junit:4.13.2") }

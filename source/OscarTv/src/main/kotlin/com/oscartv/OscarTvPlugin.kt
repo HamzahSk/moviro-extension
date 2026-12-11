@@ -21,7 +21,6 @@ class OscarTvPlugin : Plugin() {
 
     companion object {
         const val TELEGRAM = "https://t.me/fullappk"
-        const val DONATE = "https://creators.sa/x3onq"
 
         private fun dp(ctx: Context, v: Int): Int = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), ctx.resources.displayMetrics
@@ -71,14 +70,7 @@ class OscarTvPlugin : Plugin() {
                     gravity = Gravity.CENTER
                     setPadding(0, dp(ctx, 4), 0, dp(ctx, 16))
                 })
-                card.addView(TextView(ctx).apply {
-                    text = "ادعم المطور اللي سوا اضافة اوسكار"
-                    textSize = 14f
-                    setTextColor(0xFFD0D0E0.toInt())
-                    gravity = Gravity.CENTER
-                    setLineSpacing(dp(ctx, 4).toFloat(), 1f)
-                    setPadding(dp(ctx, 6), 0, dp(ctx, 6), dp(ctx, 20))
-                })
+
 
                 val dlg = AlertDialog.Builder(ctx).create()
 
@@ -98,7 +90,6 @@ class OscarTvPlugin : Plugin() {
                     }
 
                 card.addView(bigButton("✈️  قناة مطور اوسكار", intArrayOf(0xFF2AABEE.toInt(), 0xFF1D86C9.toInt()), TELEGRAM))
-                card.addView(bigButton("💚 تبرع له", intArrayOf(0xFF1FBF75.toInt(), 0xFF0E9F5D.toInt()), DONATE))
 
                 card.addView(TextView(ctx).apply {
                     text = "إغلاق"

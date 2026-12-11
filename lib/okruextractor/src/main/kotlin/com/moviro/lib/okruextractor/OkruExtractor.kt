@@ -32,8 +32,8 @@ class OkruExtractor(private val client: OkHttpClient = com.moviro.lib.core.extra
     }
 
     suspend fun resolveStreams(url: String, prefix: String = "", fixQualities: Boolean = true): List<StreamResult> {
-        val document = client.get(url, headers).useAsJsoup()
-        val videoString = document.selectFirst("div[data-options]")
+        val document = client.get(url.replace("/video/", "/videoembed/"), headers).useAsJsoup()
+        val videoString = document.selectFirst("[data-options]")
             ?.attr("data-options")
             ?: return emptyList<StreamResult>()
 
@@ -43,7 +43,7 @@ class OkruExtractor(private val client: OkHttpClient = com.moviro.lib.core.extra
             runCatching { com.moviro.lib.core.jsonInstance.readTree(rawMetadata.asText()) }.getOrNull()
         } else rawMetadata
         if (metadata != null) {
-            val hls = metadata.get("hlsManifestUrl")?.asText()?.takeIf { it.isNotBlank() }
+            val hls = listOf("hlsManifestUrl", "hlsMasterPlaylistUrl").firstNotNullOfOrNull { metadata.get(it)?.asText()?.takeIf(String::isNotBlank) }
             val videoHeaders = headers.newBuilder().set("Referer", "$mainUrl/").build()
             val direct = metadata.get("videos")?.mapNotNull { video ->
                 val source = video.get("url")?.asText()?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
