@@ -132,3 +132,5 @@ berkaitan; jika library berubah, ikuti aturan migrasi dan kompatibilitas repo.
   dibuktikan, file yang diubah, cara membuka/memakai settings, perilaku preferensi
   dan cookie termasuk batas Lesbian, hasil test/build, serta kendala verifikasi.
   Jangan mengklaim test/build/UI berhasil tanpa hasil eksekusi.
+
+<freebuff>
