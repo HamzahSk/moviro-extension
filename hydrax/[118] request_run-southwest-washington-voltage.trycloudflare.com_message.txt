@@ -1,0 +1,7 @@
+GET /sora/592481539/Y3RPVFNvU05rUGcvblJqaXpXOGhjamVMQnZnNkZ6azQrbzQxcy85bUFBL3dLSVdpVFE h2
+host: run-southwest-washington-voltage.trycloudflare.com
+accept: */*
+referer: https://abyssplayer.com/
+range: bytes=0-524287
+user-agent: Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36
+

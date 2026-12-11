@@ -1,17 +1,8 @@
-Codex recovery result: success
-Attempts used: 1/5
-Resume turns: 0
-Session ID: 01a261d6-c529-7df2-915f-1ed0dade356c
-Last status: completed
+Codex recovery result: failed
+Attempts used: 5/5
+Resume turns: 4
+Session ID: 01a261f3-37ae-7563-a081-c248d9e231db
+Last status: Codex reported turn.failed
 
 Final Codex response:
-Migrasi 12 provider ke `src/ar` selesai: ArabicToons, Carateen, Cartoony, ConanAraby, CleanWatch, EgyBest, FaselHDX, PGMED, QFilm, Shahid4u, StarDima, dan Topcima.
-
-- Ditambahkan 13 library; dekripsi AES, Google Drive, VidMoly, dan unpacker EarnVids digabung atau digunakan kembali.
-- Semua bahan `source/` dipertahankan. Donation tidak ditemukan; `ExampleProvider` tetap sebagai template.
-- Build penuh berhasil: **75 `.cs3`, 129 library**, dan `plugins.json` valid.
-- **160 tes lulus**, pemeriksaan DEX/dependency serta `git diff --check` berhasil.
-
-Pemutaran Android belum diuji. Enam situs memberi HTTP 403, dan metadata TMDB CleanWatch masih memakai placeholder key.
-
-Rincian pemetaan dan verifikasi: [MIGRATION.md](/home/runner/work/moviro-extension/moviro-extension/MIGRATION.md).
+No final response was produced. See the codex-recovery diagnostic artifact.
