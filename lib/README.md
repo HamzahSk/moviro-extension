@@ -147,3 +147,31 @@ Fixture offline snapshot ini:
 ```bash
 ./gradlew --no-daemon :lib:bdhosts:testDebugUnitTest :lib:bdix:testDebugUnitTest :lib:circleftp:testDebugUnitTest :lib:roarzone:testDebugUnitTest
 ```
+
+
+## XVideos
+
+`xvideosextractor` berisi parser halaman publik xvideos.com, cookie jar, dan
+`XvideosSession`. Provider `src/all/xvideos` memakainya langsung; tidak ada
+`ExtractorApi` yang perlu didaftarkan karena URL HLS/MP4 berasal dari halaman
+detail sendiri.
+
+```kotlin
+val session = XvideosSession(app.baseClient, XvideosMode.STRAIGHT, storedCookies)
+session.ensureMode(preferredMode)          // POST switch hanya untuk straight/gay/trans
+val listing = session.listing(XvideosListingKind.HOME, page = 1)
+val detail = session.video(url)            // metadata, HLS variants, MP4 high/low
+```
+
+`XvideosMode.LESBIAN` adalah tautan tag `/tags/lesbian`; endpoint
+`switch-sexual-orientation` menjawab 404 untuk mode itu, sehingga session tidak
+mengirim POST dan preferensi lesbian hanya mengubah bagian katalog yang
+memang berbasis tag. `XvideosCookieJar` menyimpan nama, domain, path, expiry,
+`secure`, dan `HttpOnly`, memecah `Set-Cookie` per baris (bukan per koma) dan
+dapat diserialisasi untuk `SharedPreferences` provider.
+
+Test fixture:
+
+```bash
+./gradlew --no-daemon :lib:xvideosextractor:testDebugUnitTest
+```

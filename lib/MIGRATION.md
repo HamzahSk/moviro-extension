@@ -93,6 +93,7 @@ fitur yang dijelaskan pada bagian deduplikasi.
 | `vudeoextractor` / VudeoExtractor | vudeo.co | link langsung / header |
 | `youruploadextractor` / YourUploadExtractor | www.yourupload.com | link langsung / header |
 | `youtubeextractor` / YoutubeExtractor | www.youtube.com | subtitle/audio |
+| `xvideosextractor` / XvideosSession | www.xvideos.com | HLS / kualitas, MP4/direct, cookie mode, parser listing/detail |
 
 Pustaka pendukung yang ikut dikonversi dan didaftarkan: `cloudflareinterceptor`, `core`, `cryptoaes`, `drivelinkresolver`, `hlsdash`, `hlssegment`, `m3u8server`, `playlistutils`, `synchrony`, `unpacker`.
 `drivelinkresolver` mempertahankan resolver redirect/form/cookie ke halaman file;
@@ -330,3 +331,45 @@ Bangla indirect R2/Speed-DL, StreamHG HLS+MP4+VTT, MultiCloud/GDx status, ECloud
 proxy/worker/priority, CloudTV base64, CircleFTP IP/header, dan RoarZone 401 session
 refresh/PlaybackInfo fallback/subtitle/direct+HLS. Test runtime serialization dan
 cryptography hanya dipakai API CloudStream dalam JVM, bukan dependency plugin.
+
+
+## XVideos dan perbaikan artefak ganda — 11 Desember 2026
+
+### XVideos
+
+| Aspek | Keputusan |
+| --- | --- |
+| Sumber perilaku | `xvideos-toolkit.js` di root (bukan dependency runtime) diport ke `lib/xvideosextractor`; tidak ada Node/Chromium atau npm di build Android. |
+| Katalog | Beranda `/` + `/new/<n>`, best bulanan `/best/<YYYY-MM>[/n]`, tag `/tags/<slug>[/n]`, pencarian `/?k=&p=` (indeks `p` 0-based, berbeda dari beranda), detail `/video.<eid>/<slug>`, rekomendasi dari `var video_related`. |
+| Mode | Preferensi disimpan di `SharedPreferences` provider; sesi memakai cookie `session_token`. POST `/switch-sexual-orientation/<mode>/<from>` terverifikasi 302 untuk straight/gay/trans dan 404 untuk lesbian, sehingga lesbian memakai `/tags/lesbian` tanpa POST. Cookie `Set-Cookie` dipecah per baris (bukan koma; `Expires` mengandung koma) dan menyimpan domain/path/expiry/secure/HttpOnly. Respons dari mode lama dibuang lewat penghitung epoch; preferensi diterapkan ulang bila `session_token` hilang. |
+| Playback | `setVideoHLS` (master + varian relative), `setVideoUrlHigh` (360p), `setVideoUrlLow` (240p). Query bertanda tangan dipertahankan; referer/UA dikirim ke CDN tanpa cookie situs. Tidak ada URL halaman HTML yang dikembalikan. |
+| Konten | Seluruh metadata, katalog, pencarian, rekomendasi, dan detail memakai `TvType.NSFW`; provider `src/all/xvideos` versi 2. |
+
+Probe manual terhadap situs publik (harness sementara, tidak dikomit): beranda 48 item,
+halaman 2 berbeda 27 item, pencarian 27, best 26, gay 47, trans 48, lesbian 24;
+master HLS 200 dengan varian 360p/480p/1080p, media playlist 66 segmen, satu segmen
+`video/mp2t` 200 dengan sync byte `0x47`; MP4 `Range: bytes=0-1023` menjawab 206
+`video/mp4` dengan `ftyp`. Playback di player Moviro belum diuji dalam sesi ini.
+
+Batasan: sesi lesbian memakai tag listing; pencarian tetap mengikuti orientasi
+cookie terakhir (straight/gay/trans), karena situs tidak menyediakan orientasi
+lesbian pada endpoint switch. Komentar dan unduhan toolkit tidak diport karena
+API CloudStream tidak menampilkan keduanya sebagai katalog.
+
+### Artefak `.cs3` ganda (dilaporkan sebagai kegagalan Okru)
+
+Build root gagal pada `:make` dengan `Entry the-movies-flix.cs3 is a duplicate
+but no duplicate handling strategy has been set`. Penyebabnya bukan Okru:
+`src/en/the-movies-flix` masih ada sebagai sisa migrasi path en → all, dengan
+`TheMoviesFlix.kt` identik byte-per-byte dan nama artefak yang sama. Modul `all`
+(kelas yang sama + `TheMoviesFlixHindi` + registrasi `bdhosts`) adalah penerusnya,
+sesuai catatan migrasi Bangladesh. Modul en yang basi dihapus; tidak ada provider
+lain yang dihapus atau di-stub.
+
+`lib/okruextractor`, `lib/core`, `lib/playlistutils`, seluruh call site
+(`embedded`, `omniembedextractor`, `arabichosts`, CA3D/Yunshan), dan registrasi
+plugin dikompilasi tanpa error signature/constructor; `OkruExtractor` tetap
+`StreamExtractor` dengan `getUrl(...)` dan `resolveStreams(...)` yang sama, dan
+file `OkruExtractor.kt` duplikat di root repo sudah tidak ada pada HEAD. Karena
+perilaku Okru tidak berubah, tidak ada versi provider pemakai yang dinaikkan dan
+tidak ada fixture Okru baru; suite Okru memang belum memiliki test sendiri.

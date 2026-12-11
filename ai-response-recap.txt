@@ -1,16 +1,82 @@
-Codex recovery result: success
-Attempts used: 1/5
-Resume turns: 0
-Session ID: 01a26396-b9f6-7323-93cc-bfcada05b7ac
+Freebuff recovery result: success
+Attempts used: 1/4
+Session: tmux/freebuff-ci
+Session ID: 2026-12-11T07-24-37.753Z
 Last status: completed
 
-Final Codex response:
-Migrasi selesai: 20 provider dari 14 modul sumber, dengan 13 modul baru dan TheMoviesFlix digabung ke plugin yang sudah ada.
+Final response:
+# Freebuff recap — XVideos extension + build repair (11 Dec 2026)
 
-- Playback dipindahkan ke 11 library baru; duplikat GDFlix/HubCloud digabung dengan adapter untuk perbedaan protokol.
-- Tidak ditemukan donation; seluruh 103 file sumber dipertahankan.
-- Build penuh, 150 test, audit DEX, dan `git diff --check` lulus. Tersedia 128 `.cs3` dengan `plugins.json` valid.
+## Delivered
 
-Rincian pemetaan dan verifikasi: [MIGRATION.md](/home/runner/work/moviro-extension/moviro-extension/MIGRATION.md).
+**New shared library `lib/xvideosextractor`** (`com.moviro.lib.xvideosextractor`)
+- `XvideosParser`: port of `xvideos-toolkit.js` listing/detail/related/pagination/player
+  parsing, HTML entity decoding, relative URL + signed-query handling, HLS master
+  parsing, duplicate/ad filtering.
+- `XvideosCookieJar`: scoped cookie store (name/domain/path/expiry/secure/HttpOnly),
+  `Set-Cookie` split per line so `Expires` commas are safe, serializable for prefs.
+- `XvideosSession`: public-site requests, mode switching via
+  `POST /switch-sexual-orientation/<mode>/<from>`, epoch guard against stale
+  responses from the previous mode, persists/restores cookies.
+- 13 offline fixture tests (`:lib:xvideosextractor:testDebugUnitTest`), all passing.
 
-Pemutaran Android dan akses jaringan BDIX belum diuji. Perubahan ditinggalkan di working tree tanpa commit/push.
+**New provider `src/all/xvideos`** (`com.moviro`, version 2, language `all`,
+`tvTypes = ["NSFW"]`, `supportedTypes = {TvType.NSFW}`)
+- Home rows: New, Popular This Month, Lesbian, Gay, Trans. All rows use the site's
+  real page indexes (`/`, `/new/<n>`, `/gay/<n>`, `/tags/lesbian/<n>`, `/trans/<n>`,
+  `/best/<YYYY-MM>/<n>`); `hasNext` comes from the parsed pagination.
+- Search (`/?k=...`) with query encoding; detail page with poster, plot, tags,
+  duration and related recommendations (all `TvType.NSFW`); direct detail URL works.
+- `loadLinks` emits HLS master + each master variant as `M3U8`, and MP4 high/low as
+  `VIDEO` with 360p/240p labels, deduped, keeping signed queries and sending
+  Referer/User-Agent to the CDN (no site cookies sent to the CDN).
+- Settings via `openSettings` → `XvideosPreferences`: Straight (default), Gay,
+  Lesbian, Trans stored in app-private `SharedPreferences`. Choosing a mode saves
+  it, switches the site session cookie in the background and persists the resulting
+  cookies; on restart/expiry `ensureMode` re-applies the saved preference.
+
+## Site behaviour verified (live probe, harness removed)
+
+- Orientation endpoint: 302 for straight↔gay↔trans; `lesbian/*` returns 404.
+  Lesbian is a tag listing (`/tags/lesbian`), so the session never posts it.
+  Consequence: lesbian preference changes tag browsing; search follows the last
+  accepted orientation cookie (site limitation, documented).
+- Catalogue: home 48 items (page 1), page 2 27 different items, search 27, best 26,
+  gay 47, trans 48, lesbian 24.
+- Playback: HLS master 200 `application/vnd.apple.mpegurl` with 360p/480p/1080p
+  variants; media playlist 66 segments; segment 200 `video/mp2t` 3.5 MB with sync
+  byte `0x47`; MP4 `Range: bytes=0-1023` → 206 `video/mp4` `ftyp`.
+- Cookies restored from serialized prefs re-apply the mode and list content.
+
+## Build failure root cause and fix
+
+Compiler/root build output: `:make` failed with
+`Entry the-movies-flix.cs3 is a duplicate but no duplicate handling strategy was set`.
+Not an Okru error. `src/en/the-movies-flix` was a stale leftover of the documented
+`en` → `all` path migration: its `TheMoviesFlix.kt` is byte-identical to the `all`
+module, which additionally registers `TheMoviesFlixHindi` and the `bdhosts`
+extractors. Removed the stale `en` module; the `all` provider remains.
+
+Okru audit: `lib/okruextractor`, `lib/core`, `lib/playlistutils` and every call site
+(`embedded`, `omniembedextractor`, `arabichosts`, CA3D/Yunshan) compile with no
+signature/constructor mismatch; the stray root `OkruExtractor.kt` duplicate is
+already absent at HEAD. Okru behaviour was not changed, so no provider versions
+were bumped for it and no Okru fixture exists in the project.
+
+## Commands run
+
+- `./gradlew --no-daemon :lib:xvideosextractor:testDebugUnitTest` → BUILD SUCCESSFUL, 13 tests, 0 failures.
+- `./gradlew --no-daemon :all:xvideos:make` → BUILD SUCCESSFUL, `xvideos.cs3`.
+- `./gradlew --no-daemon make makePluginsJson` → BUILD SUCCESSFUL (2756 tasks).
+- `build/plugins.json`: valid array of 129 providers, one `xvideos` entry
+  (`tvTypes: ["NSFW"]`, version 2), one `the-movies-flix`, no duplicate artifact.
+- `build/xvideos.cs3` contains `classes.dex` with `XvideosSession`,
+  `XvideosCookieJar`, `XvideosParser`, `XvideosPreferences`.
+- `git diff --check` clean; only intended files changed (no commit/push).
+
+## Limitations
+
+- Playback was verified by URL extraction + HLS/segment and MP4 Range probes, not by
+  playing in the Moviro player.
+- Download/comment toolkit features were not ported (no CloudStream surface).
+- Site challenge pages are surfaced as errors; no Chromium/WebView backend added.
