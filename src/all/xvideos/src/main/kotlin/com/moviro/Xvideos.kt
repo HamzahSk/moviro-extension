@@ -1,5 +1,6 @@
 package com.moviro
 
+import android.util.Log
 import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.LoadResponse
@@ -28,6 +29,9 @@ import com.moviro.lib.xvideosextractor.XvideosUrls
  *
  * The saved content mode is applied through the site session cookie (see
  * [XvideosPreferences]), so home, search, tags and related rows follow it.
+ * Lesbian is the exception: the site has no lesbian orientation, so its home
+ * row uses `/tags/lesbian` while search and related keep the site's own settings.
+ * The `mode:*` rows show one orientation without changing the saved default.
  * Playback comes from the page's own `setVideoHLS` / `setVideoUrlHigh` /
  * `setVideoUrlLow` values; signed CDN queries are passed through unchanged.
  */
@@ -54,12 +58,19 @@ class Xvideos(private val preferences: XvideosPreferences) : MainAPI() {
             extractorClient,
             preferences.mode,
             preferences.cookies,
+            preferences.storedOrientation,
         ).also { sessionInstance = it }
     }
 
+    /**
+     * Applies the saved preference before the request. A failed orientation switch
+     * must not break browsing: the listing paths still follow the saved mode and
+     * the switch is retried on the next request.
+     */
     private suspend fun prepared(): XvideosSession {
         val session = session()
-        session.ensureMode(preferences.mode)
+        runCatching { preferences.syncSession { session } }
+            .onFailure { Log.w("XVideos", "mode sync failed: ${it.message}") }
         prefsSave(session)
         return session
     }
@@ -69,8 +80,9 @@ class Xvideos(private val preferences: XvideosPreferences) : MainAPI() {
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val mode = preferences.mode
         val session = prepared()
+        // Read after the sync so a change made while this page was loading is not lost.
+        val mode = preferences.mode
         val listing = try {
             when {
                 request.data == "home" -> session.listing(XvideosListingKind.HOME, page, mode)

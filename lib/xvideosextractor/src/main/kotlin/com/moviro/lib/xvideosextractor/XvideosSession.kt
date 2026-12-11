@@ -22,6 +22,8 @@ class XvideosSession(
     private val client: OkHttpClient = extractorClient,
     preferredMode: XvideosMode = XvideosMode.STRAIGHT,
     storedCookies: String? = null,
+    /** Orientation the persisted cookies were last switched to; null for legacy or no session. */
+    storedOrientation: XvideosMode? = null,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     @Volatile
@@ -31,7 +33,12 @@ class XvideosSession(
     /** Last orientation the site session actually accepted; lesbian does not change it. */
     @Volatile
     private var orientation: XvideosMode =
-        preferredMode.takeIf { it.switchesOrientation } ?: XvideosMode.STRAIGHT
+        storedOrientation?.takeIf { it.switchesOrientation }
+            ?: preferredMode.takeIf { it.switchesOrientation }
+            ?: XvideosMode.STRAIGHT
+
+    /** Orientation used by the stored cookie session, so a later switch posts the right `from`. */
+    val orientationMode: XvideosMode get() = orientation
 
     val cookieJar: XvideosCookieJar = XvideosCookieJar.parse(storedCookies)
 
@@ -64,7 +71,10 @@ class XvideosSession(
     }
 
     private fun isReady(preferred: XvideosMode): Boolean = mode == preferred &&
-        (!preferred.switchesOrientation || cookieJar.has("session_token"))
+        (
+            !preferred.switchesOrientation ||
+                (cookieJar.has("session_token") && orientation == preferred)
+            )
 
     suspend fun switchOrientation(next: XvideosMode) = withContext(Dispatchers.IO) {
         require(next.switchesOrientation) { "${next.id} is a tag listing, not a site orientation" }

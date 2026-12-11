@@ -1,82 +1,84 @@
 Freebuff recovery result: success
 Attempts used: 1/4
 Session: tmux/freebuff-ci
-Session ID: 2026-12-11T07-24-37.753Z
+Session ID: 2026-12-11T10-31-15.799Z
 Last status: completed
 
 Final response:
-# Freebuff recap — XVideos extension + build repair (11 Dec 2026)
+# XVideos — perbaikan pengaturan source
 
-## Delivered
+## Penyebab settings sebelumnya tidak berfungsi (terbukti)
 
-**New shared library `lib/xvideosextractor`** (`com.moviro.lib.xvideosextractor`)
-- `XvideosParser`: port of `xvideos-toolkit.js` listing/detail/related/pagination/player
-  parsing, HTML entity decoding, relative URL + signed-query handling, HLS master
-  parsing, duplicate/ad filtering.
-- `XvideosCookieJar`: scoped cookie store (name/domain/path/expiry/secure/HttpOnly),
-  `Set-Cookie` split per line so `Expires` commas are safe, serializable for prefs.
-- `XvideosSession`: public-site requests, mode switching via
-  `POST /switch-sexual-orientation/<mode>/<from>`, epoch guard against stale
-  responses from the previous mode, persists/restores cookies.
-- 13 offline fixture tests (`:lib:xvideosextractor:testDebugUnitTest`), all passing.
+- `XvideosPreferences.show` memakai `AlertDialog.Builder` dengan **`setMessage(...)` dan
+  `setSingleChoiceItems(...)` sekaligus**. Pada `AlertController` Android, `setupContent`
+  hanya menampilkan `mListView` di cabang `else` ketika `mMessage == null`. Karena message
+  diisi, daftar pilihan tidak pernah dirender — dialog hanya menampilkan teks penjelasan,
+  sehingga pengguna melihat "tidak ada pilihan".
+- Callback `openSettings` membungkus semuanya dengan `runCatching` + `Log.d` tanpa fallback
+  terlihat, sehingga kegagalan apa pun (mis. context bukan Activity) tidak memberi respons.
+- Dialog memakai context yang diberikan apa adanya. Bila context berupa wrapper non-Activity,
+  `Dialog.show()` butuh window token Activity; kegagalan itu juga tertelan.
 
-**New provider `src/all/xvideos`** (`com.moviro`, version 2, language `all`,
-`tvTypes = ["NSFW"]`, `supportedTypes = {TvType.NSFW}`)
-- Home rows: New, Popular This Month, Lesbian, Gay, Trans. All rows use the site's
-  real page indexes (`/`, `/new/<n>`, `/gay/<n>`, `/tags/lesbian/<n>`, `/trans/<n>`,
-  `/best/<YYYY-MM>/<n>`); `hasNext` comes from the parsed pagination.
-- Search (`/?k=...`) with query encoding; detail page with poster, plot, tags,
-  duration and related recommendations (all `TvType.NSFW`); direct detail URL works.
-- `loadLinks` emits HLS master + each master variant as `M3U8`, and MP4 high/low as
-  `VIDEO` with 360p/240p labels, deduped, keeping signed queries and sending
-  Referer/User-Agent to the CDN (no site cookies sent to the CDN).
-- Settings via `openSettings` → `XvideosPreferences`: Straight (default), Gay,
-  Lesbian, Trans stored in app-private `SharedPreferences`. Choosing a mode saves
-  it, switches the site session cookie in the background and persists the resulting
-  cookies; on restart/expiry `ensureMode` re-applies the saved preference.
+## Perubahan
 
-## Site behaviour verified (live probe, harness removed)
+- `src/all/xvideos/src/main/kotlin/com/moviro/XvideosPreferences.kt`
+  - Dialog kustom satu halaman "Preferensi konten": radio group Straight/Gay/Lesbian/Trans,
+    penjelasan singkat, tombol **Simpan** dan **Tutup**. Baris radio 48dp dan fokusable untuk
+    navigasi remote Android TV; item terpilih difokuskan saat dialog dibuka.
+  - Context di-resolve lewat rantai `ContextWrapper` ke `Activity`; bila tidak ada Activity,
+    `show()` mengembalikan `false` dan plugin menampilkan Toast, bukan diam.
+  - `syncSession` menyerialkan pergantian mode dengan `Mutex`, membaca ulang preferensi
+    (pilihan terbaru menang), maksimal 3 percobaan, dan mengembalikan `APPLIED`/`RETRY`.
+  - Cookie disimpan setelah switch; orientasi sesi yang benar-benar diterima disimpan di key
+    baru `orientation` (key lama `mode`/`cookies` dipertahankan, tidak ada migrasi yang
+    menimpa preferensi valid).
+  - Sinkronisasi berjalan di scope plugin (IO), hasil/Toast di main thread; kegagalan
+    dilaporkan singkat dan diulang pada request berikutnya, tanpa mengklaim cookie berhasil.
+- `src/all/xvideos/src/main/kotlin/com/moviro/Xvideos.kt`
+  - Sesi dibuat dengan orientasi tersimpan; `prepared()` menyinkronkan preferensi secara
+    best-effort (kegagalan switch tidak mematikan browsing), lalu mode dibaca setelah sync.
+  - Section `mode:*` hanya memakai jalur listing; tidak mengubah preferensi/cookie.
+- `src/all/xvideos/src/main/kotlin/com/moviro/XvideosPlugin.kt`
+  - `openSettings` tetap pola plugin; kegagalan sekarang di-log dan ditampilkan sebagai Toast.
+- `lib/xvideosextractor/.../XvideosSession.kt`
+  - Parameter `storedOrientation` + `orientationMode`; `isReady` kini juga membandingkan
+    orientasi cookie, sehingga sesi hasil restore dengan preferensi berbeda (mis. switch
+    sebelumnya gagal) membangun ulang sesi, bukan melewati switch karena token masih ada.
+- `src/all/xvideos/build.gradle.kts`: `version = 3`.
+- Test baru `lib/xvideosextractor/src/test/.../XvideosSessionTest.kt` (7 kasus, HTTP
+  diintercept offline): default Straight sebelum request pertama, switch dari orientasi
+  benar + cookie baru dipakai request berikutnya, restore tanpa switch, restore dengan
+  preferensi berbeda tetap switch, gagal switch lalu retry, Lesbian tanpa POST orientation
+  dan memakai `/tags/lesbian`, serta dua pilihan berurutan cepat (serialisasi + cookie
+  terbaru saja).
 
-- Orientation endpoint: 302 for straight↔gay↔trans; `lesbian/*` returns 404.
-  Lesbian is a tag listing (`/tags/lesbian`), so the session never posts it.
-  Consequence: lesbian preference changes tag browsing; search follows the last
-  accepted orientation cookie (site limitation, documented).
-- Catalogue: home 48 items (page 1), page 2 27 different items, search 27, best 26,
-  gay 47, trans 48, lesbian 24.
-- Playback: HLS master 200 `application/vnd.apple.mpegurl` with 360p/480p/1080p
-  variants; media playlist 66 segments; segment 200 `video/mp2t` 3.5 MB with sync
-  byte `0x47`; MP4 `Range: bytes=0-1023` → 206 `video/mp4` `ftyp`.
-- Cookies restored from serialized prefs re-apply the mode and list content.
+## Cara membuka/memakai
 
-## Build failure root cause and fix
+Buka detail plugin/source XVideos di Moviro/CloudStream → tombol settings → "Preferensi
+konten" → pilih satu mode → **Simpan**. Pilihan tersimpan di SharedPreferences privat
+aplikasi (`XVideos`: `mode`, `cookies`, `orientation`).
 
-Compiler/root build output: `:make` failed with
-`Entry the-movies-flix.cs3 is a duplicate but no duplicate handling strategy was set`.
-Not an Okru error. `src/en/the-movies-flix` was a stale leftover of the documented
-`en` → `all` path migration: its `TheMoviesFlix.kt` is byte-identical to the `all`
-module, which additionally registers `TheMoviesFlixHindi` and the `bdhosts`
-extractors. Removed the stale `en` module; the `all` provider remains.
+## Perilaku dan batas Lesbian
 
-Okru audit: `lib/okruextractor`, `lib/core`, `lib/playlistutils` and every call site
-(`embedded`, `omniembedextractor`, `arabichosts`, CA3D/Yunshan) compile with no
-signature/constructor mismatch; the stray root `OkruExtractor.kt` duplicate is
-already absent at HEAD. Okru behaviour was not changed, so no provider versions
-were bumped for it and no Okru fixture exists in the project.
+- Straight/Gay/Trans memakai `POST /switch-sexual-orientation/<mode>/<from>` dan cookie
+  sesi situs; beranda, pencarian, populer, tag, detail, dan rekomendasi mengikuti cookie.
+- Lesbian tetap berupa listing tag `/tags/lesbian`; tidak ada cookie Lesbian dan endpoint
+  switch tidak dipanggil. Beranda memakai listing tag, sedangkan pencarian/rekomendasi
+  mengikuti pengaturan situs dan tidak dijamin hanya Lesbian.
+- Jika switch gagal, preferensi tetap tersimpan dan dicoba lagi pada request berikutnya.
 
-## Commands run
+## Verifikasi
 
-- `./gradlew --no-daemon :lib:xvideosextractor:testDebugUnitTest` → BUILD SUCCESSFUL, 13 tests, 0 failures.
-- `./gradlew --no-daemon :all:xvideos:make` → BUILD SUCCESSFUL, `xvideos.cs3`.
-- `./gradlew --no-daemon make makePluginsJson` → BUILD SUCCESSFUL (2756 tasks).
-- `build/plugins.json`: valid array of 129 providers, one `xvideos` entry
-  (`tvTypes: ["NSFW"]`, version 2), one `the-movies-flix`, no duplicate artifact.
-- `build/xvideos.cs3` contains `classes.dex` with `XvideosSession`,
-  `XvideosCookieJar`, `XvideosParser`, `XvideosPreferences`.
-- `git diff --check` clean; only intended files changed (no commit/push).
+- `./gradlew --no-daemon :lib:xvideosextractor:testDebugUnitTest` → 20 test, 0 failure
+  (7 di antaranya test sesi baru).
+- `./gradlew --no-daemon make makePluginsJson` → BUILD SUCCESSFUL; `build/plugins.json`
+  valid (129 provider), entri `xvideos` version 3.
+- `git diff --check` bersih. Tidak ada artefak build/cache yang masuk perubahan.
 
-## Limitations
+## Kendala verifikasi
 
-- Playback was verified by URL extraction + HLS/segment and MP4 Range probes, not by
-  playing in the Moviro player.
-- Download/comment toolkit features were not ported (no CloudStream surface).
-- Site challenge pages are surfaced as errors; no Chromium/WebView backend added.
+Tidak ada perangkat/emulator Android di lingkungan ini, jadi UI dialog dan navigasi remote
+belum diuji secara visual/nyata. Yang terverifikasi adalah kompilasi, test offline sesi/
+cookie, dan build penuh. Uji manual yang tersisa: buka settings dari plugin, pastikan empat
+pilihan terlihat dan bisa dipilih dengan remote, simpan, buka ulang/restart, dan cek request
+berikutnya memakai mode tersebut.

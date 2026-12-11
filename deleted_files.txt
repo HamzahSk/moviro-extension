@@ -1,3 +1,0 @@
-src/en/the-movies-flix/build.gradle.kts
-src/en/the-movies-flix/src/main/kotlin/com/moviro/TheMoviesFlix.kt
-src/en/the-movies-flix/src/main/kotlin/com/moviro/TheMoviesFlixPlugin.kt
