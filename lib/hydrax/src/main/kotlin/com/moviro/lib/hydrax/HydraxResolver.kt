@@ -12,6 +12,10 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.GCMParameterSpec
 
 object HydraxResolver {
+    private const val MEDIA_REFERER = "https://abyssplayer.com/"
+    private const val BROWSER_USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Mobile Safari/537.36"
+
     private fun sanitizeAbyssPayload(enc: String): String? {
         return try {
             val rawBytes = android.util.Base64.decode(enc, android.util.Base64.DEFAULT)
@@ -152,6 +156,8 @@ object HydraxResolver {
                 val srcObj = sources.optJSONObject(i) ?: continue
                 if (!srcObj.optBoolean("status", true)) continue
                 val srcUrl = srcObj.optString("url")
+                    .trim()
+                    .replace("\\/", "/")
                 if (srcUrl.isBlank() || !srcUrl.startsWith("http")) continue
                 val type = srcObj.optString("type")
                 val q = when {
@@ -169,9 +175,15 @@ object HydraxResolver {
                     type = ExtractorLinkType.VIDEO
                 ) {
                     this.quality = q
-                    this.referer = "https://abyssplayer.com/"
+                    // The video-node endpoint is a range-enabled MP4 without a
+                    // file extension. Keep the browser headers and referer on
+                    // the link so both Cronet and OkHttp can request ranges.
+                    this.referer = MEDIA_REFERER
                     this.headers = mapOf(
-                        "Referer" to "https://abyssplayer.com/"
+                        "Referer" to MEDIA_REFERER,
+                        "User-Agent" to BROWSER_USER_AGENT,
+                        "Accept" to "*/*",
+                        "Accept-Encoding" to "identity"
                     )
                 }
                 parsedSources.add(Pair(link, q))
