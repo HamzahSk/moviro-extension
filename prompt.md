@@ -1,8 +1,31 @@
 # Tugas Codex: Migrasi seluruh ekstensi ke format CloudStream 3 Moviro
 
-Baca `AGENTS.md`, konfigurasi Gradle root, `lib/README.md`, dan
-`lib/MIGRATION.md` sebelum mengubah kode. Kerjakan migrasi sampai selesai,
-bukan hanya membuat rencana atau contoh satu provider.
+## Instruksi awal untuk Codex di GitHub Actions
+
+Kamu menjalankan tugas ini melalui `.github/workflows/codex.yml` di checkout
+repository pada runner GitHub Actions, bukan sesi chat interaktif lokal.
+
+1. **Baca seluruh `AGENTS.md` di root repository terlebih dahulu sebelum
+   menjalankan tugas atau mengubah file apa pun.** Baca juga `AGENTS.md` yang
+   berlaku di subdirektori tujuan, jika ada, dan patuhi aturan yang relevan.
+2. Setelah itu, baca konfigurasi Gradle root, `lib/README.md`, dan
+   `lib/MIGRATION.md`, lalu periksa status Git serta hasil pekerjaan yang sudah ada.
+3. Kerjakan tugas secara mandiri sampai selesai. Untuk keputusan teknis rutin,
+   gunakan aturan repository dan bukti kode; jangan menunggu balasan interaktif
+   yang tidak tersedia di workflow. Jika informasi penting tidak tersedia,
+   catat kendalanya dan lanjutkan bagian lain yang dapat dikerjakan dengan benar.
+4. Workflow menyiapkan JDK 17 dan Android SDK 33. Periksa toolchain yang tersedia
+   dan gunakan Gradle Wrapper untuk build plugin sesuai `AGENTS.md`.
+5. Sesi dapat dilanjutkan otomatis setelah kegagalan atau timeout. Saat resume,
+   baca ulang aturan dan prompt terbaru, periksa perubahan serta checkpoint yang
+   tersedia, lalu lanjutkan pekerjaan tersisa tanpa mengulang pekerjaan yang
+   selesai atau membatalkan perubahan yang benar.
+6. Tinggalkan hasil perubahan di working tree untuk dikumpulkan workflow sebagai
+   artifact. Jangan melakukan commit, push, atau mengubah marker aktivasi sesi.
+   Berikan ringkasan akhir yang jelas beserta hasil verifikasi dan kendala nyata.
+
+Kerjakan migrasi sampai selesai, bukan hanya membuat rencana atau contoh
+satu provider.
 
 ## Tujuan dan cakupan
 
