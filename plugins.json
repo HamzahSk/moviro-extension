@@ -1,0 +1,2755 @@
+[
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://www.bilibili.tv&sz=%size%",
+        "fileHash": "sha256-41374500bc1151e9f369ec5a5f63b2ab493a026e17c19bbd4f72351a5d470db9",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 37253,
+        "status": 1,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 3,
+        "internalName": "BilibiliTV",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BilibiliTV.cs3",
+        "name": "BilibiliTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=hubcloud.ist&sz=%size%",
+        "fileHash": "sha256-429bf48ed4af883bd8ac7364859cd79c7ed847ee8c456ddda28097ffcaa6db66",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 702987,
+        "status": 3,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "JustPlay",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/JustPlay.cs3",
+        "name": "JustPlay"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://movy.sx&sz=%size%",
+        "fileHash": "sha256-cd6e4fe51ccc1d4e4e002e10cde168ff732e0ac8eb64da0ce47a02eda52e0f25",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 83587,
+        "status": 1,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 6,
+        "internalName": "movy",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/movy.cs3",
+        "name": "movy"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=m1.multimovies.courses&sz=%size%",
+        "fileHash": "sha256-f30895d9712378327cfd5b10c0cf8a014f4e2ab80f29fc548532bc14e416b5ea",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 141588,
+        "status": 3,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "multimovies",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/multimovies.cs3",
+        "name": "multimovies"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=netnaija.film&sz=%size%",
+        "fileHash": "sha256-d5701f0c534e423a66ec6329466470216b1f525ded3c9755db9abf15c115c774",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 91450,
+        "status": 3,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "NetNaija",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/NetNaija.cs3",
+        "name": "NetNaija"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=net-naija-box.com&sz=%size%",
+        "fileHash": "sha256-f0a98e1a4269c353b833c537542aaea1babd16348100e9fb86339886a245ac73",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 152257,
+        "status": 3,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "NetNaijaBox",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/NetNaijaBox.cs3",
+        "name": "NetNaijaBox"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=play4u.org&sz=%size%",
+        "fileHash": "sha256-ca11346aeb6951937f8be7bd0e222436459d46a1a66033914faf93e78ff6e3e5",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 46781,
+        "status": 3,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "play4u",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/play4u.cs3",
+        "name": "play4u"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=fastdl.zip&sz=%size%",
+        "fileHash": "sha256-70c0b27cfdfbc0a2cc07b0f224a67e84117aa31aa758a88491814d759bced6ea",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 210240,
+        "status": 3,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "NSFW"
+        ],
+        "version": 5,
+        "internalName": "TheMoviesFlix",
+        "description": "720p Movies, 1080p movies, Dual Audio Movies, Hindi Dubbed Series, Hollywood Movies",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/TheMoviesFlix.cs3",
+        "name": "TheMoviesFlix"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=graphql.anilist.co&sz=%size%",
+        "fileHash": "sha256-c5c48470913edc3feffe6a0962a5a2046aceb1763584e0cf0e95ac8686aa42d7",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 110998,
+        "status": 3,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "Movie",
+            "TvSeries",
+            "Torrent"
+        ],
+        "version": 4,
+        "internalName": "TorrentsV1",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/TorrentsV1.cs3",
+        "name": "TorrentsV1"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=xvideos.com&sz=%size%",
+        "fileHash": "sha256-12bdcb7cafefb9cc6fba922c6cef5c33089d82620887057405ead6c2e2acc372",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 85606,
+        "status": 1,
+        "language": "all",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "NSFW"
+        ],
+        "version": 5,
+        "internalName": "xvideos",
+        "description": "XVideos catalogue: newest, best of the month, tags, search and playback",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/xvideos.cs3",
+        "name": "xvideos"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=5tv.rest&sz=%size%",
+        "fileHash": "sha256-ca202c4e8e5faf8bb3c32c1b412a11a4091df5e53ad38f78e3780831a090b6be",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 30833,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "5tv",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/5tv.cs3",
+        "name": "5tv"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=aflaam.com&sz=%size%",
+        "fileHash": "sha256-6ee6995360ea4b42eaadcdea4e4f7352354bc56a9574d26003195ec4561df0d2",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 17523,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "aflaam",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/aflaam.cs3",
+        "name": "aflaam"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=akwam.ss&sz=%size%",
+        "fileHash": "sha256-a514119f04272630c2647ade10f2fb9b7d92dde89967ec77140c3afbd79d9363",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 32816,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AsianDrama"
+        ],
+        "version": 4,
+        "internalName": "akwam",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/akwam.cs3",
+        "name": "akwam"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=fitnur.com&sz=%size%",
+        "fileHash": "sha256-020ad34f349106c9bd80e81570982f9217f76ac45b9ec2e24bffc0dee0c3b511",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 17061,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "AlooyTV",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AlooyTV.cs3",
+        "name": "AlooyTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=anime3rb.com&sz=%size%",
+        "fileHash": "sha256-b22c26480552cef9a312b8e25463acb9df78cbe7cd3e5226b70c0a89ba77c425",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 32812,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "anime3rb",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/anime3rb.cs3",
+        "name": "anime3rb"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=w1.anime4up.rest&sz=%size%",
+        "fileHash": "sha256-fde4302760f39f789b8d68256324ff458bb2c74ee3beee2b4f26c6c0fba0869a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 291227,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "anime4up",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/anime4up.cs3",
+        "name": "anime4up"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=anime-phoenix.com&sz=%size%",
+        "fileHash": "sha256-b0635645ff4bbe02f6567fa8df0e17156d5c16d2e7d5249c557d5cf98815aea1",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 47252,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 4,
+        "internalName": "AnimePhoenix",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AnimePhoenix.cs3",
+        "name": "AnimePhoenix"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=gat.animerco.org&sz=%size%",
+        "fileHash": "sha256-5896fddea13b55ffef25662daa6ad2c512a5ff0e8558a77c611c7fe56453159b",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 279583,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "animerco",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/animerco.cs3",
+        "name": "animerco"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=gateway.kindlewick.xyz&sz=%size%",
+        "fileHash": "sha256-66eeb9a668e79fe5325d19703387e1d26d6518833589344e7840d96dc293cad2",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 46490,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "AnimeRift",
+        "description": "\u26a0\ufe0f \u062a\u0646\u0628\u064a\u0647: \u064a\u064f\u0631\u062c\u0649 \u0627\u0633\u062a\u062e\u062f\u0627\u0645 VPN \u0644\u062a\u062c\u0646\u0628 \u062d\u0638\u0631 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0640 IP \u0627\u0644\u062e\u0627\u0635 \u0628\u0643",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AnimeRift.cs3",
+        "name": "AnimeRift"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=animewitcher.com&sz=%size%",
+        "fileHash": "sha256-c513831d60563258abbfa63426dec9ab2dfe87f799cabc9f5a6dadf629a66809",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 44731,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 4,
+        "internalName": "AnimeWitcher",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AnimeWitcher.cs3",
+        "name": "AnimeWitcher"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.arabic-toons.com&sz=%size%",
+        "fileHash": "sha256-dd1d1ac9a923bf57b3ca0d134b8407f918c46870c957ab2c0067880c1dfcf59f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 25385,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Anime",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "ArabicToons",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/ArabicToons.cs3",
+        "name": "ArabicToons"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=ww1.asia2tv.pw&sz=%size%",
+        "fileHash": "sha256-2dabd08c2c157d6d4810442114514e9a042f1669072465300f1e602dd50653ce",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 26727,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AsianDrama",
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "asia2tv",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/asia2tv.cs3",
+        "name": "asia2tv"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=hd1.brstej.com&sz=%size%",
+        "fileHash": "sha256-b935101ad01981f2f975a181674785eb0777b46c3207cd70a08c71ac7e26d1e6",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 34177,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "bristege",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/bristege.cs3",
+        "name": "bristege"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=carateen.tv&sz=%size%",
+        "fileHash": "sha256-47824c66ec8557e979eef47906a1620aaf322c35eec8def10f01322afc6b4511",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 59642,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "Cartoon",
+            "Live"
+        ],
+        "version": 5,
+        "internalName": "carateen",
+        "description": "\u0639\u062f \u0628\u0627\u0644\u0632\u0645\u0646 \u0644\u0644\u0648\u0631\u0627\u0621 \u0648\u0634\u0627\u0647\u062f \u0643\u0627\u0631\u062a\u0648\u0646 \u0627\u0644\u0637\u0641\u0648\u0644\u0629 \u2728",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/carateen.cs3",
+        "name": "carateen"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=cartoony.net&sz=%size%",
+        "fileHash": "sha256-8c37ebdb8f1f7e7d9c98d34c10537d4b9ba4ec13d402e1741a591afc1ea82c17",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 41421,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Anime",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "cartoony",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/cartoony.cs3",
+        "name": "cartoony"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=cee.buzz&sz=%size%",
+        "fileHash": "sha256-3623bab431cfe8f380130fa039a419498efe047014506c9a54b805e0af453453",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 45514,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "cee",
+        "description": "\u0644\u0627 \u064a\u0639\u0645\u0644 \u062e\u0627\u0631\u062c \u0627\u0644\u0639\u0631\u0627\u0642",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/cee.cs3",
+        "name": "cee"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=cimacub.com&sz=%size%",
+        "fileHash": "sha256-d5c80da82ea76a55c5c3079b215d5d4c165dd7607fdc3863bfe8f42111105704",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 19461,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "CimaClub",
+        "description": "\u0633\u064a\u0631\u0641\u0631\u0627\u062a \u0627\u0644\u0645\u0648\u0642\u0639 \u0628\u0647\u0627 \u0636\u0639\u0641 \u0627\u062d\u064a\u0627\u0646\u0627 \u0627\u0630\u0627 \u0644\u0645 \u064a\u0641\u062a\u062d  \u063a\u0627\u0644\u0628\u0627 \u0627\u0644\u0645\u0634\u0643\u0644\u0629 \u0645\u0646 \u0627\u0644\u0645\u0648\u0642\u0639",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/CimaClub.cs3",
+        "name": "CimaClub"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=r.cimalight.co&sz=%size%",
+        "fileHash": "sha256-e9d4ada78f1f7bee401cdd5982160888fd722be7f5e13bd012d7381b8d83a04a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 244063,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "cimalight",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/cimalight.cs3",
+        "name": "cimalight"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.cimatn.com&sz=%size%",
+        "fileHash": "sha256-374cc31795deee52d9c60200df6e967b13b75a6f4c36b743c7703c4b8cfab1f6",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 41444,
+        "status": 0,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "cimatn",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/cimatn.cs3",
+        "name": "cimatn"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=cinemana.shabakaty.cc&sz=%size%",
+        "fileHash": "sha256-e4a1734cd0577d3f3ecf86bcc9c0b7ae5daeaedfcf7e03306d8915090a8c4de5",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 56395,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "cinemana",
+        "description": "\u0644\u0627 \u064a\u0639\u0645\u0644 \u062e\u0627\u0631\u062c \u0627\u0644\u0639\u0631\u0627\u0642 \u0627\u0648 \u0627\u064a \u0634\u0628\u0643\u0629 \u063a\u064a\u0631 \u0627\u064a\u0631\u062b\u0644\u0646\u0643",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/cinemana.cs3",
+        "name": "cinemana"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=raw.githubusercontent.com&sz=%size%",
+        "fileHash": "sha256-1f8bbe65ae80a9480ec253c8632d04fb43c62eee92925432ccf8a52a635a3824",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 18300,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "CleanWatch",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/CleanWatch.cs3",
+        "name": "CleanWatch"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=conanaraby.com&sz=%size%",
+        "fileHash": "sha256-da8dcf670cf509025c03d8db77a819b3143312ed8f68575173e53e85e14afca1",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 21039,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Anime",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "ConanAraby",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/ConanAraby.cs3",
+        "name": "ConanAraby"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.dima-toon.com&sz=%size%",
+        "fileHash": "sha256-9b48cb5ecd461ba0307fd3dfd27fb7d50f11874b38b229f75e48c523072391f2",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 22125,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Cartoon"
+        ],
+        "version": 4,
+        "internalName": "DimaToon",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/DimaToon.cs3",
+        "name": "DimaToon"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=egibest.org&sz=%size%",
+        "fileHash": "sha256-5381a43329d2ec594c81b8c17292151f73ef32c87a80598a1c045f49bdc88fa6",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 38352,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "EgyBest",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/EgyBest.cs3",
+        "name": "EgyBest"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=egydead.life&sz=%size%",
+        "fileHash": "sha256-3bc67b60f878de3c2951a72938a07e4a17f41477d76b37e137c95b005714aa7c",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 271210,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "egydead",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/egydead.cs3",
+        "name": "egydead"
+    },
+    {
+        "iconUrl": "https://raw.githubusercontent.com/Abodabodd/re-3arabi/refs/heads/main/Egy/icon.png",
+        "fileHash": "sha256-3c7d1f5768e8769fe703beb020ccdc53af7a57533d566d1cafd4dfaafafbca89",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 56181,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "EgyWatch",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/EgyWatch.cs3",
+        "name": "EgyWatch"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=n.elif.news&sz=%size%",
+        "fileHash": "sha256-5923a735fb4278f791459adad4c53a0a306fe015a94cd33cffc3fb1d53c1ec50",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 33668,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "elif",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/elif.cs3",
+        "name": "elif"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=web11118x.faselhdx.life&sz=%size%",
+        "fileHash": "sha256-1995601320449197ce7e238ecacbe35414d80da77ff2675237727200d24269a2",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 90590,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AsianDrama"
+        ],
+        "version": 5,
+        "internalName": "FaselHDX",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/FaselHDX.cs3",
+        "name": "FaselHDX"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=krmzi.org&sz=%size%",
+        "fileHash": "sha256-082ff93db8961efcd57e20e8e3878d406ff70409576928e0fa5e77f85a51e3d2",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 30878,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "krmzy",
+        "description": "\u0627\u0644\u0628\u062d\u062b \u0644\u0627 \u064a\u0639\u0645\u0644 \u062d\u0627\u0644\u064a\u0627 \u0645\u0634\u0643\u0644\u0629 \u0645\u0646 \u0627\u0644\u0645\u0648\u0642\u0639",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/krmzy.cs3",
+        "name": "krmzy"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=laroza1.skin&sz=%size%",
+        "fileHash": "sha256-9a0fdda1be8d9014b56847f7f28aac95dea01f9d3b722d23b20fe8470046a77f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 237632,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "LarozaTV",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/LarozaTV.cs3",
+        "name": "LarozaTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=lodynet.watch&sz=%size%",
+        "fileHash": "sha256-21501dd065661b4a34102485b29f4e00f6cc727273c18945e7439d22462cf293",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 70814,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama"
+        ],
+        "version": 4,
+        "internalName": "LodyNet",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/LodyNet.cs3",
+        "name": "LodyNet"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=mycima.recipes&sz=%size%",
+        "fileHash": "sha256-5f3e555551f634b48dccc6f5e667f0068af6695c55d8b1c4bdd0c9675543e331",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 258612,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie",
+            "Anime",
+            "AsianDrama"
+        ],
+        "version": 4,
+        "internalName": "MyCima",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/MyCima.cs3",
+        "name": "MyCima"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=ostv-11-11.xyz&sz=%size%",
+        "fileHash": "sha256-6f49c2e778e0daccc4e33b64c066fe4201da8c186040df7b0c6b10537167cba5",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 42518,
+        "status": 0,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "OscarTV",
+        "description": "\u0623\u0641\u0644\u0627\u0645 \u0648\u0645\u0633\u0644\u0633\u0644\u0627\u062a \u0648\u0623\u0646\u0645\u064a \u0648\u0642\u0646\u0648\u0627\u062a \u0645\u0628\u0627\u0634\u0631\u0629 \u2014 Oscar TV \u2014 \u0633\u064a\u0631\u0641\u0631\u0627\u062a \u0645\u0628\u0627\u0634\u0631\u0629 360p-1080p",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/OscarTV.cs3",
+        "name": "OscarTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=drive.google.com&sz=%size%",
+        "fileHash": "sha256-d364a7a32799528904b80b7298c47b3cd5357f1049fa1fd1920602558b666afd",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 49214,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "pgmed",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/pgmed.cs3",
+        "name": "pgmed"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=qeseh.net&sz=%size%",
+        "fileHash": "sha256-a3fea2b59d80bcb3491abf974c20b29483b2cf0bd6e1cd509c05fb05e24a7c65",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 39870,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "qeseh",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/qeseh.cs3",
+        "name": "qeseh"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=a.qfilm.tv&sz=%size%",
+        "fileHash": "sha256-444d355edf24e555a36e645eb0637aaab727102151b70738973515372b3ac790",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 59228,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "qfilm",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/qfilm.cs3",
+        "name": "qfilm"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=shahheed4u.co&sz=%size%",
+        "fileHash": "sha256-cc5b78f40827919d87dbaa5cad118ff9482172de2b81e8b762d60a6da22312e4",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 293550,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 5,
+        "internalName": "shahid4u",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/shahid4u.cs3",
+        "name": "shahid4u"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=w30.shahidwbas.tv&sz=%size%",
+        "fileHash": "sha256-0476aff4e555e70c02f30a2244563523a9031100dd0c88bf6e18347f7cb486ef",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 20454,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "ShahidWBas",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/ShahidWBas.cs3",
+        "name": "ShahidWBas"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.stardima.com&sz=%size%",
+        "fileHash": "sha256-156e99b7394b26da07e587de6e0fb44e2980fa74d874da51b721b8a7fb169771",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 50809,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Anime",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "StarDima",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/StarDima.cs3",
+        "name": "StarDima"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=getkoora.quest&sz=%size%",
+        "fileHash": "sha256-d292b7d553ba6f5f452d9d9efb0faac3d8a09002acc6a6138818e247f47948f0",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 43826,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "SyriaLive",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/SyriaLive.cs3",
+        "name": "SyriaLive"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=web8.topcinema.cam&sz=%size%",
+        "fileHash": "sha256-b5fcf94901afdc55f55c7f78f5d02ce0ce1c92dcf3a0b4b94685ad0f344204e9",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 72140,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 5,
+        "internalName": "topcima",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/topcima.cs3",
+        "name": "topcima"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=tuktukhd.com&sz=%size%",
+        "fileHash": "sha256-3226c1fc6a942207fa244bafdd507174255c827c733ada9644bb3b9ced587bb5",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 246550,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "TukTukCima",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/TukTukCima.cs3",
+        "name": "TukTukCima"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=ttunflix.blogspot.com&sz=%size%",
+        "fileHash": "sha256-a7c1ddd184bf811e7898febd6e766faf3c5c974170c0a125c9ea67dcdbda3e07",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 36184,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "TuniflexBlog",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/TuniflexBlog.cs3",
+        "name": "TuniflexBlog"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=tuniflix.site&sz=%size%",
+        "fileHash": "sha256-9d2997daee6bf77867c66f9af00c83fdfdc174126dd5bf168873a203d55ad2dc",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 28290,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "tuniflix",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/tuniflix.cs3",
+        "name": "tuniflix"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=famelack.com&sz=%size%",
+        "fileHash": "sha256-6e59f31ae3d9e832222153790bfc67e592323a30ec3d6ad6f890fd8541347766",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 17932,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "TVGarden",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/TVGarden.cs3",
+        "name": "TVGarden"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.viu.com&sz=%size%",
+        "fileHash": "sha256-53994e4dde6d9069343c6cc5ac60f03ef245b9a40a56cfda3bdf6484c5705481",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 40340,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama"
+        ],
+        "version": 4,
+        "internalName": "viu",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/viu.cs3",
+        "name": "viu"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=movie.vodu.me&sz=%size%",
+        "fileHash": "sha256-e8fdd2d24f4476187ba22f73b7528571cb3365e779a6df43f23b261f8a5bc09f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 29755,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "vodu",
+        "description": "\u062a\u0627\u0643\u062f \u0645\u0646 \u0627\u0646\u0643 \u062a\u0641\u062a\u062d\u0647 \u0641\u064a \u0627\u0644\u0639\u0631\u0627\u0642 \ud83c\uddee\ud83c\uddf6 \u0648\u0639\u0644\u0649 \u0634\u0628\u0643\u0629 \u0645\u062f\u0639\u0648\u0645\u0629",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/vodu.cs3",
+        "name": "vodu"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=wecima.lifestyle&sz=%size%",
+        "fileHash": "sha256-a38950eee6c75d4e71c27eefbf2e940758fb1918c16e80052228671e51354d21",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 249246,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "wecima",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/wecima.cs3",
+        "name": "wecima"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=witanime.site&sz=%size%",
+        "fileHash": "sha256-8afc049dc977c9e528d8d9dc1cbeddcc0bd4514a35829f01ffd03830f4cb7fce",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 280550,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 4,
+        "internalName": "witanime",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/witanime.cs3",
+        "name": "witanime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=def11.ycnapi.com&sz=%size%",
+        "fileHash": "sha256-d5440c26ce21b40d9349ec89e8529adc0164e31d4323e65a6343225862c29941",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 37141,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "YacineTV",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/YacineTV.cs3",
+        "name": "YacineTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.youtube.com&sz=%size%",
+        "fileHash": "sha256-0d32c087fe258c74a341993863b6fff24c4fe7760569d9c8b8ce2d0e59d9e29a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 167865,
+        "status": 3,
+        "language": "ar",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "youtube",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/youtube.cs3",
+        "name": "youtube"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=banglaplex.one&sz=%size%",
+        "fileHash": "sha256-d252fb478ba11ef943273fa9f45277eb69463048a4fc1101ce46d514f99a09b8",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 151385,
+        "status": 3,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "BanglaPlex",
+        "description": "BanglaPlex Movies & Web Series",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BanglaPlex.cs3",
+        "name": "BanglaPlex"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=tv.bdiptv.net&sz=%size%",
+        "fileHash": "sha256-fd3279374ad7fe5216d629fd773c120a4c7717da367bfc107fb09574caf75a2b",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 20641,
+        "status": 3,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "BDIXBDIPTV",
+        "description": "BDIX Live Tv in Bangladesh",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BDIXBDIPTV.cs3",
+        "name": "BDIXBDIPTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=new.circleftp.net&sz=%size%",
+        "fileHash": "sha256-92b264da1b827c360bd71ab9c2c680b4566081b34b4fda4ce3c976f5ce50868c",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 28813,
+        "status": 3,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "Cartoon",
+            "AsianDrama",
+            "Others",
+            "Documentary"
+        ],
+        "version": 4,
+        "internalName": "BDIXCircleFTP",
+        "description": "Only works in Bangladesh. Works even in internet Shutdown",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BDIXCircleFTP.cs3",
+        "name": "BDIXCircleFTP"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=172.19.178.180&sz=%size%",
+        "fileHash": "sha256-baee6254f6099b98b4651ef6f18632352bb5e29266a691792d59e69fdcfd4841",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 21298,
+        "status": 0,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "BDIXCloudTV",
+        "description": "BDIX Live Tv in Bangladesh",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BDIXCloudTV.cs3",
+        "name": "BDIXCloudTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=movies.discoveryftp.net&sz=%size%",
+        "fileHash": "sha256-a2b43d688e6224bfea43dfea106a7e7bb49a3ea837e7e27b2dc178d16c90d1e6",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 24558,
+        "status": 0,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "Cartoon",
+            "AsianDrama",
+            "Others",
+            "Documentary"
+        ],
+        "version": 4,
+        "internalName": "BDIXDflix",
+        "description": "Discovery BDIX Provider",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BDIXDflix.cs3",
+        "name": "BDIXDflix"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=172.16.50.9&sz=%size%",
+        "fileHash": "sha256-eb0522d004c8192699299efb8013deb446f3ea18a61be3e4580307555491184a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 39630,
+        "status": 0,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "Cartoon",
+            "AsianDrama",
+            "Others",
+            "Documentary"
+        ],
+        "version": 4,
+        "internalName": "BDIXDhakaFlix",
+        "description": "Dhaka Flix BDIX Provider",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BDIXDhakaFlix.cs3",
+        "name": "BDIXDhakaFlix"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=160.187.56.254:8096&sz=%size%",
+        "fileHash": "sha256-d14613a6f00357b2a23440fbb66946ea2264ef20e572504b7e3d344dace24c3f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 55062,
+        "status": 3,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "Cartoon",
+            "AsianDrama",
+            "Documentary",
+            "Others"
+        ],
+        "version": 4,
+        "internalName": "BDIXRoarZone",
+        "description": "RoarZone Media Server (BDIX). Works on RoarZone / BDIX networks in Bangladesh.",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BDIXRoarZone.cs3",
+        "name": "BDIXRoarZone"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=cinedoze.me&sz=%size%",
+        "fileHash": "sha256-33d199035b102311a4b92c03407c40f5bdcc83c607009c62fee11c34efa1504c",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 153326,
+        "status": 3,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "NSFW",
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "AsianDrama"
+        ],
+        "version": 4,
+        "internalName": "CineDoze",
+        "description": "CineDoze Movies & Web Series",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/CineDoze.cs3",
+        "name": "CineDoze"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.emwbd.site&sz=%size%",
+        "fileHash": "sha256-ca8cb44c5a065e9deebda0d44b21cd0d1c5e99181ae844273b2f3591401fb885",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 164021,
+        "status": 3,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AnimeMovie",
+            "AsianDrama",
+            "NSFW"
+        ],
+        "version": 4,
+        "internalName": "EMWBD",
+        "description": "Movie website in Bangladesh",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/EMWBD.cs3",
+        "name": "EMWBD"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=mlsbd.co&sz=%size%",
+        "fileHash": "sha256-0e1d9417cf04829f101f607274faeb77c6cedb3c27a63427069835de93767ce0",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 153113,
+        "status": 3,
+        "language": "bn",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "NSFW",
+            "Movie",
+            "TvSeries",
+            "AnimeMovie",
+            "AsianDrama"
+        ],
+        "version": 4,
+        "internalName": "mlsbd",
+        "description": "The largest movie link store in Bangladesh",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/mlsbd.cs3",
+        "name": "mlsbd"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=vidhawk.buzz&sz=%size%",
+        "fileHash": "sha256-7192b46339397b48265bba698b2892d555c99afa10e3f10731f5e6bc7781ea85",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 65788,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 4,
+        "internalName": "AniChan",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AniChan.cs3",
+        "name": "AniChan"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=anidap.lol&sz=%size%",
+        "fileHash": "sha256-cdcea965f44b585ea4a8e429df362cee25b2645c18b2ff2369dfd93774f8b646",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 70828,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "anidap",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/anidap.cs3",
+        "name": "anidap"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=ani-hosts.com&sz=%size%",
+        "fileHash": "sha256-4b283352d4bc02b3a9f97abc974145f595e27e31b67cfa84ab875190035ebf16",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 70229,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "AniHosts",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AniHosts.cs3",
+        "name": "AniHosts"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=vidwish.live&sz=%size%",
+        "fileHash": "sha256-30acac0250f0002d14fd11121f21443faad984a874a03dba77fdb446b4acda45",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 48550,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "AniKotoAnime",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AniKotoAnime.cs3",
+        "name": "AniKotoAnime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=ani-light.com&sz=%size%",
+        "fileHash": "sha256-de1d42487e837e901a3b1faccb90d85f7cbafc02798cc1be9e3624f34a4150ee",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 63691,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "AniLight",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AniLight.cs3",
+        "name": "AniLight"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=ani-pm.com&sz=%size%",
+        "fileHash": "sha256-c878cd43fdb448f0391f2f4eb396daa48794d45fb6a16fbbe57c4e0ea766917f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 84082,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "AniPM",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AniPM.cs3",
+        "name": "AniPM"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=anisuge.tv&sz=%size%",
+        "fileHash": "sha256-213438f1d8997c3f1f38115d529f1920ed90592cb901bb8216bb21771d9e2609",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 116652,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "AniSuge",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AniSuge.cs3",
+        "name": "AniSuge"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=play.echovideo.ru&sz=%size%",
+        "fileHash": "sha256-de538c8d586db540099ca29710593cdcf387b733f34f21a8908bbe56e183d33c",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 56348,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "AniWaves",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AniWaves.cs3",
+        "name": "AniWaves"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=anv.com&sz=%size%",
+        "fileHash": "sha256-a93c294597c0721fc0dcad93c98af1edca80a19f80f12522c67bfa50206b150e",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 52472,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "anv",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/anv.cs3",
+        "name": "anv"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://arrowtv.net&sz=%size%",
+        "fileHash": "sha256-cff8384baf26f787be9077935102684e1e05cbfda08273b0bc6bac694d42ab5d",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 22177,
+        "status": 1,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 3,
+        "internalName": "ArrowTV",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/ArrowTV.cs3",
+        "name": "ArrowTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=damitv.st&sz=%size%",
+        "fileHash": "sha256-ce1f2c72dc8e8a2837f7a264cc6c66af291103a33f72c0d2c2fb0b4674a3933a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 58174,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "DamiTV",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/DamiTV.cs3",
+        "name": "DamiTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=gotaku.to&sz=%size%",
+        "fileHash": "sha256-7a3f40feb90311f90e350f260b962f4156d74ae50f6fef8e5fcd5fa1481f52e6",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 55918,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "GoTaku",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/GoTaku.cs3",
+        "name": "GoTaku"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://hanime.tv&sz=%size%",
+        "fileHash": "sha256-c47090a311061a56081910e60d15767c0a275ae2e0bc6c315a342e2a6c56e5c2",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 26934,
+        "status": 1,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "NSFW"
+        ],
+        "version": 6,
+        "internalName": "hanime",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/hanime.cs3",
+        "name": "hanime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=7movies.ws&sz=%size%",
+        "fileHash": "sha256-f363faa0dfaec02a75793f507fe9d6d018c1d1019d24da57d2c966661e09d8ab",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 64536,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "kdesa",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/kdesa.cs3",
+        "name": "kdesa"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=reliablewebcenter.online&sz=%size%",
+        "fileHash": "sha256-d7ff337329903c9d85c6a84f9999a5a2af9b0d687a4947e220de45cbc895a9c4",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 94949,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "LiveTV",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/LiveTV.cs3",
+        "name": "LiveTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.movi.pk&sz=%size%",
+        "fileHash": "sha256-45a226a31067cc18ac3e159b67bd11b604d8fa96ef928e059923d1355d0f407f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 148038,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "MoviPK",
+        "description": "Watch & Download Bollywood, Hollywood Hindi Dubbed, South Indian, and Web Series",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/MoviPK.cs3",
+        "name": "MoviPK"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=nepu.io&sz=%size%",
+        "fileHash": "sha256-075b948e919494cde327dd0ca04cf6a9d4b016820cb5b460bda5ef64c0a58c57",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 72551,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie",
+            "Cartoon"
+        ],
+        "version": 4,
+        "internalName": "nepu",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/nepu.cs3",
+        "name": "nepu"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=vidmoly.biz&sz=%size%",
+        "fileHash": "sha256-d1d2e2299712b90f5dedb0ebdea0a621527148dc69668f6aa17aec9151b34353",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 51666,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "NineAnime",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/NineAnime.cs3",
+        "name": "NineAnime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=play.echovideo.ru&sz=%size%",
+        "fileHash": "sha256-d62f202866f8e01602409161fb315e4b8e35885e3a675d70f56730a779fe4ff9",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 878878,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 5,
+        "internalName": "RaghavAnime",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/RaghavAnime.cs3",
+        "name": "RaghavAnime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=re-anime.com&sz=%size%",
+        "fileHash": "sha256-8094675d5a80b3a8c82f917dce1c4d5f629c08d76bc47383e52584c7d5e20841",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 44080,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "ReAnime",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/ReAnime.cs3",
+        "name": "ReAnime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=fullmatchshows.com&sz=%size%",
+        "fileHash": "sha256-2712cd7a1449c2c4791bd720ff500e4a2a547645ed6fc8636db472eb8735dcf7",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 57501,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "replaymatch",
+        "description": "",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/replaymatch.cs3",
+        "name": "replaymatch"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=2dhive.com&sz=%size%",
+        "fileHash": "sha256-c0facca70ecae608d8e7985406dc93e60ff2fbaa5dc6a26521a2313941422e9a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 55523,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "TwoDHive",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/TwoDHive.cs3",
+        "name": "TwoDHive"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=vegamovies.lease&sz=%size%",
+        "fileHash": "sha256-66520f6b2b06abbaa03e8ac84529d9ef4be27202548c12dd6ccaf8346795c3d3",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 77733,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "VegaMovies",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/VegaMovies.cs3",
+        "name": "VegaMovies"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=xanime.me&sz=%size%",
+        "fileHash": "sha256-9838877d41bfe145ec7d97ad0896408963770e832bd7109765492ee803fe5aa4",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 40856,
+        "status": 3,
+        "language": "en",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA"
+        ],
+        "version": 4,
+        "internalName": "xanime",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/xanime.cs3",
+        "name": "xanime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=9kmovies.org&sz=%size%",
+        "fileHash": "sha256-32e010344c18d6e2316725d36b0535ace37e128e316fb3aee24d50f05f482b1e",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 154346,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "9KMovies",
+        "description": "9kMovies (Info & Org) - Bollywood, Dual Audio & South Indian Movies",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/9KMovies.cs3",
+        "name": "9KMovies"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=watchanimeworld.top&sz=%size%",
+        "fileHash": "sha256-d63bb1e9f3f2a3bffba088065afca1ba10dc2761890fb1d2941b7e5d9564acab",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 56908,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "Cartoon"
+        ],
+        "version": 4,
+        "internalName": "AnimeWorldIndia",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AnimeWorldIndia.cs3",
+        "name": "AnimeWorldIndia"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=premiumplugx.com&sz=%size%",
+        "fileHash": "sha256-6cb540cd790e6e761c7531d6eb2535a1005b8536d1c953a506611254c77df453",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 46621,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "EliteStreams",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/EliteStreams.cs3",
+        "name": "EliteStreams"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=new17.hdhub4u.cl&sz=%size%",
+        "fileHash": "sha256-2dab8bb885f7db332754d1d9aaa446ec244541ed840b6ec7219b4bfeafd41642",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 78930,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "hdhub4u",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/hdhub4u.cs3",
+        "name": "hdhub4u"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=hicine.biz&sz=%size%",
+        "fileHash": "sha256-02cf11395d8e7e0df08cd0ceeda4abf7ede1ef7b355904d774f634db594d82ff",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 58682,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 4,
+        "internalName": "HiCine",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/HiCine.cs3",
+        "name": "HiCine"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=live-tg-tv.com&sz=%size%",
+        "fileHash": "sha256-337eeed0c518a0763431b856b74aac5c223c829be27433c97de94ce3f2bd333c",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 48892,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Live"
+        ],
+        "version": 4,
+        "internalName": "LiveTGTV",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/LiveTGTV.cs3",
+        "name": "LiveTGTV"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=www.mp4moviez.capital&sz=%size%",
+        "fileHash": "sha256-41e7879be2c479b27a58dc6baff6677684517b6e518d22f33b9b052ee6fb6fcf",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 142743,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "NSFW"
+        ],
+        "version": 4,
+        "internalName": "MP4Moviez",
+        "description": "Download Mp4Moviez free full movies, high quality movies, latest movies from Mp4Moviez. Mp4moviez is number one entertainment hollywood bollywood website and provide free Mp4moviez full movie download facility",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/MP4Moviez.cs3",
+        "name": "MP4Moviez"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=rareanimesindia.in&sz=%size%",
+        "fileHash": "sha256-71cc1394b53f16a13cc1e6d59bd75e17f44731b68775806c99cffe19889ddb3a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 162607,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "Cartoon",
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "RareAnimesIndia",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/RareAnimesIndia.cs3",
+        "name": "RareAnimesIndia"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=toonix.com&sz=%size%",
+        "fileHash": "sha256-f27171b3cc8ec03d4dc1294d5c2ab934f0bbaf41bc3ad2cae08fca98a4df0581",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 83782,
+        "status": 3,
+        "language": "hi",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Cartoon",
+            "Anime",
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "toonix",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/toonix.cs3",
+        "name": "toonix"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://anichin.moe&sz=%size%",
+        "fileHash": "sha256-ea08fc0098e80c80de35fb4b96b8b92333b629432635237d62fd156753fc8213",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 160495,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 8,
+        "internalName": "anichin",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/anichin.cs3",
+        "name": "anichin"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://animasuid.com&sz=%size%",
+        "fileHash": "sha256-e5d5bc949c3a0ea5c2f2c6c5ca7b83ce17d1ffcea288d4ce840d631093cc1890",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 14801,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "animasu",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/animasu.cs3",
+        "name": "animasu"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://anime-indo.lol&sz=%size%",
+        "fileHash": "sha256-358721f852f43335fc3b4e2788077b802d1d29f7d35640503a1940d2eebc57eb",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 23158,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime",
+            "Movie"
+        ],
+        "version": 4,
+        "internalName": "AnimeIndo",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AnimeIndo.cs3",
+        "name": "AnimeIndo"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=animeinweb.com&sz=%size%",
+        "fileHash": "sha256-074c82d9fa84f277483b8f5889a68c87af03873d2460b7fce792724cb5bd4d30",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 122239,
+        "status": 3,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie",
+            "OVA",
+            "TvSeries"
+        ],
+        "version": 4,
+        "internalName": "AnimeInWeb",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AnimeInWeb.cs3",
+        "name": "AnimeInWeb"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://blurayufr.site&sz=%size%",
+        "fileHash": "sha256-4a0acdef30cec54ac10365e8fbe3ce65cf206f949a88f007ca5c22d92dec1cbc",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 28614,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 5,
+        "internalName": "BlurayUFR",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/BlurayUFR.cs3",
+        "name": "BlurayUFR"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://ca3d.site&sz=%size%",
+        "fileHash": "sha256-62e73dd36a5425cbfb42558e6398c160dfc178e49095e1f2d4e36e90be7838e8",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 167553,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 7,
+        "internalName": "ca3d",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/ca3d.cs3",
+        "name": "ca3d"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://donghive.vip&sz=%size%",
+        "fileHash": "sha256-2334886491e6611ad209b1e6e21995bcf815e393c1913514d6adc6e63456293f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 109798,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 8,
+        "internalName": "donghub",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/donghub.cs3",
+        "name": "donghub"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://gfymultimedx.online&sz=%size%",
+        "fileHash": "sha256-3933fe2fd752de10319b8690b21185294da14e16776f29d342d36c3fb9ba1541",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 23793,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "Anime"
+        ],
+        "version": 3,
+        "internalName": "GfyMultimedx",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/GfyMultimedx.cs3",
+        "name": "GfyMultimedx"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://z3.idlixku.com&sz=%size%",
+        "fileHash": "sha256-d00ca4b2b03b0d1a539da86b01bedc87fabf06fddb0b8ff9b61ea3dcefa5c0bd",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 65578,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 12,
+        "internalName": "idlix",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/idlix.cs3",
+        "name": "idlix"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://kuramanime.ink&sz=%size%",
+        "fileHash": "sha256-3c59f24cf091eff9363ffcffe3fcb9ec9947d16b898a01b4660e683133840ed3",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 25544,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "version": 7,
+        "internalName": "kuramanime",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/kuramanime.cs3",
+        "name": "kuramanime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://kuronime.sbs&sz=%size%",
+        "fileHash": "sha256-0811e7691e289e82ba252f0f0eff739e299dc470d10d0aca8565436f0b145cab",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 18227,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "kuronime",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/kuronime.cs3",
+        "name": "kuronime"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://server-1.layar.asia&sz=%size%",
+        "fileHash": "sha256-5c265087edc568da114ff72f8978827b6833747d52ec16e2e05f921567201708",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 62171,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries",
+            "AsianDrama"
+        ],
+        "version": 6,
+        "internalName": "LayarAsia",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/LayarAsia.cs3",
+        "name": "LayarAsia"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://tv9.nontondrama.my&sz=%size%",
+        "fileHash": "sha256-dd0a32f99a37ab1fc2585cc6c3c9f8ae1df5f76e366849e052cddd20eb518e49",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 38376,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "TvSeries",
+            "Movie"
+        ],
+        "version": 12,
+        "internalName": "lk21",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/lk21.cs3",
+        "name": "lk21"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://themoviebox.org&sz=%size%",
+        "fileHash": "sha256-ae309dd4f71aec629f351e75ff58b54fc7ae52cbf487b4974f513b4b8b6d392f",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 37326,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 6,
+        "internalName": "MovieBox",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/MovieBox.cs3",
+        "name": "MovieBox"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://nekopoi.care&sz=%size%",
+        "fileHash": "sha256-b66b01a6149bbb9e3c887f6e17ce005c89a0f29f257b946f77f18b8cf9b866ac",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 30645,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "NSFW"
+        ],
+        "version": 5,
+        "internalName": "nekopoi",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/nekopoi.cs3",
+        "name": "nekopoi"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://nimegami.id&sz=%size%",
+        "fileHash": "sha256-bb447456d24d5894a099ff11f55dc4ab52670a58c00874168e184c380810a144",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 48052,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "version": 5,
+        "internalName": "nimegami",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/nimegami.cs3",
+        "name": "nimegami"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://oploverz.ch&sz=%size%",
+        "fileHash": "sha256-d0133ef269e6b582c512aff240cfbaff127acdd508bb9263c2fa36843ff518d2",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 56973,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "version": 6,
+        "internalName": "oploverz",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/oploverz.cs3",
+        "name": "oploverz"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://otakudesu.blog&sz=%size%",
+        "fileHash": "sha256-aa76a666f96d485b00375101022b710e778b5b0ac09d8347f4d0642acc95689d",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 53329,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "version": 4,
+        "internalName": "otakudesu",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/otakudesu.cs3",
+        "name": "otakudesu"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://pahe.ink&sz=%size%",
+        "fileHash": "sha256-c5a6a1ee241a5b3f3b5a30e354698a423d7f1b839a79bd4d8b883214b47c7866",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 15710,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 5,
+        "internalName": "pahe",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/pahe.cs3",
+        "name": "pahe"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://new1.pusatfilm21info.com&sz=%size%",
+        "fileHash": "sha256-0f8d2018d004b0ccf6292439c9028acacee5ae600d46b0dd2f1b69b232a4fa6a",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 59012,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 8,
+        "internalName": "PusatFilm",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/PusatFilm.cs3",
+        "name": "PusatFilm"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=http://159.89.250.250&sz=%size%",
+        "fileHash": "sha256-ec7b002c23ffb17058b889a5c41c41d753f376824f44acb3736b28a3afd7267d",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 18504,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 3,
+        "internalName": "rebahin",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/rebahin.cs3",
+        "name": "rebahin"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=http://167.71.237.49&sz=%size%",
+        "fileHash": "sha256-56c4216fbd9e0e5c9054a1976ec4394a7ac07215186d88da3d72f33c46603fe0",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 15806,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "NSFW"
+        ],
+        "version": 3,
+        "internalName": "SemiRebahin",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/SemiRebahin.cs3",
+        "name": "SemiRebahin"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://x6.sokuja.uk&sz=%size%",
+        "fileHash": "sha256-de7d0e8b4e6c17c7327269dc195ceeb33b8bc17fdd42bb313cc0940c64aec0ee",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 25259,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "AnimeMovie",
+            "OVA",
+            "Anime"
+        ],
+        "version": 6,
+        "internalName": "sokuja",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/sokuja.cs3",
+        "name": "sokuja"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=https://yunshanid.site&sz=%size%",
+        "fileHash": "sha256-460b8ed26aeefd75de529ad55f51646de97a1d152074969deccbb589af5f9044",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 165287,
+        "status": 1,
+        "language": "id",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 7,
+        "internalName": "YunshanID",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/YunshanID.cs3",
+        "name": "YunshanID"
+    },
+    {
+        "iconUrl": "https://www.google.com/s2/favicons?domain=anime-th.com&sz=%size%",
+        "fileHash": "sha256-31f1e8af69ba783631d1c1554520a32596633a0db9487bd017324f813bf6b0d8",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/HamzahSk/moviro-extension",
+        "fileSize": 46998,
+        "status": 3,
+        "language": "th",
+        "authors": [
+            "RockyRec"
+        ],
+        "tvTypes": [
+            "Anime",
+            "AnimeMovie"
+        ],
+        "version": 4,
+        "internalName": "AnimeTH",
+        "url": "https://raw.githubusercontent.com/HamzahSk/moviro-extension/builds/AnimeTH.cs3",
+        "name": "AnimeTH"
+    }
+]
