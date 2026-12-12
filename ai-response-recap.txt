@@ -1,84 +1,41 @@
-Freebuff recovery result: success
-Attempts used: 1/4
-Session: tmux/freebuff-ci
-Session ID: 2026-12-11T10-31-15.799Z
+free-pi recovery result: success
+Model: free-pi/particle
+Attempts used: 2/4
+Resume turns: 1
+Session ID: freepi-48994625644-1-20261212T160105Z
 Last status: completed
 
 Final response:
-# XVideos — perbaikan pengaturan source
+The extension is complete and verified. Final summary:
 
-## Penyebab settings sebelumnya tidak berfungsi (terbukti)
+## Implementasi
 
-- `XvideosPreferences.show` memakai `AlertDialog.Builder` dengan **`setMessage(...)` dan
-  `setSingleChoiceItems(...)` sekaligus**. Pada `AlertController` Android, `setupContent`
-  hanya menampilkan `mListView` di cabang `else` ketika `mMessage == null`. Karena message
-  diisi, daftar pilihan tidak pernah dirender — dialog hanya menampilkan teks penjelasan,
-  sehingga pengguna melihat "tidak ada pilihan".
-- Callback `openSettings` membungkus semuanya dengan `runCatching` + `Log.d` tanpa fallback
-  terlihat, sehingga kegagalan apa pun (mis. context bukan Activity) tidak memberi respons.
-- Dialog memakai context yang diberikan apa adanya. Bila context berupa wrapper non-Activity,
-  `Dialog.show()` butuh window token Activity; kegagalan itu juga tertelan.
+**Library baru `lib/xhamsterextractor/`** (dipakai provider, ikut terkemas di `.cs3`, tanpa entry point/metadata provider):
+- `XhamsterModels.kt` — `XhamsterMode` (Straight/Gay/Shemale→Transgender, cookie `x_content_preference_index` + prefix `/gay`/`/shemale`), URL builder (pagination berbentuk path `/newest/2`), DTO listing/stream/variant/detail.
+- `XhamsterCookies.kt` — cookie jar ber-scope domain/path, serialisasi per-baris untuk `SharedPreferences`, **tidak pernah** mengirim cookie ke `xhcdn.com`.
+- `XhamsterCipher.kt` — port generator `of()` dari bundle player (6 algoritma, semantik `|0`/`Math.imul`/`>>>`) + decoder base64 dengan tabel dari `xplayerRev`, validasi checksum.
+- `XhamsterParser.kt` — `parseInitials` penyeimbang kurung (string/escape aman), listing dari `window.initials` (+fallback HTML), pagination `pagination`/`paginationProps`, detail/tag/rekomendasi, preload HLS (`<link rel=preload as=fetch>`), parser master/media m3u8 dengan resolve relatif terhadap URL final.
+- `XhamsterSession.kt` — mode diterapkan cookie+path, epoch mencegah respons mode lama menimpa cookie jar, `Set-Cookie`/consent/CSRF ditangani, `loadLinks` selalu mengambil sumber segar, pemetaan error jelas tanpa token.
 
-## Perubahan
+**Provider `src/all/Xhamster/`** — `build.gradle.kts` (`version = 2`, `all`, `NSFW`, favicon), `Xhamster.kt`, `XhamsterPlugin.kt`, `XhamsterPreferences.kt` (dialog mode bergaya XVideos, sinkronisasi aman, simpan cookie privat).
 
-- `src/all/xvideos/src/main/kotlin/com/moviro/XvideosPreferences.kt`
-  - Dialog kustom satu halaman "Preferensi konten": radio group Straight/Gay/Lesbian/Trans,
-    penjelasan singkat, tombol **Simpan** dan **Tutup**. Baris radio 48dp dan fokusable untuk
-    navigasi remote Android TV; item terpilih difokuskan saat dialog dibuka.
-  - Context di-resolve lewat rantai `ContextWrapper` ke `Activity`; bila tidak ada Activity,
-    `show()` mengembalikan `false` dan plugin menampilkan Toast, bukan diam.
-  - `syncSession` menyerialkan pergantian mode dengan `Mutex`, membaca ulang preferensi
-    (pilihan terbaru menang), maksimal 3 percobaan, dan mengembalikan `APPLIED`/`RETRY`.
-  - Cookie disimpan setelah switch; orientasi sesi yang benar-benar diterima disimpan di key
-    baru `orientation` (key lama `mode`/`cookies` dipertahankan, tidak ada migrasi yang
-    menimpa preferensi valid).
-  - Sinkronisasi berjalan di scope plugin (IO), hasil/Toast di main thread; kegagalan
-    dilaporkan singkat dan diulang pada request berikutnya, tanpa mengklaim cookie berhasil.
-- `src/all/xvideos/src/main/kotlin/com/moviro/Xvideos.kt`
-  - Sesi dibuat dengan orientasi tersimpan; `prepared()` menyinkronkan preferensi secara
-    best-effort (kegagalan switch tidak mematikan browsing), lalu mode dibaca setelah sync.
-  - Section `mode:*` hanya memakai jalur listing; tidak mengubah preferensi/cookie.
-- `src/all/xvideos/src/main/kotlin/com/moviro/XvideosPlugin.kt`
-  - `openSettings` tetap pola plugin; kegagalan sekarang di-log dan ditampilkan sebagai Toast.
-- `lib/xvideosextractor/.../XvideosSession.kt`
-  - Parameter `storedOrientation` + `orientationMode`; `isReady` kini juga membandingkan
-    orientasi cookie, sehingga sesi hasil restore dengan preferensi berbeda (mis. switch
-    sebelumnya gagal) membangun ulang sesi, bukan melewati switch karena token masih ada.
-- `src/all/xvideos/build.gradle.kts`: `version = 3`.
-- Test baru `lib/xvideosextractor/src/test/.../XvideosSessionTest.kt` (7 kasus, HTTP
-  diintercept offline): default Straight sebelum request pertama, switch dari orientasi
-  benar + cookie baru dipakai request berikutnya, restore tanpa switch, restore dengan
-  preferensi berbeda tetap switch, gagal switch lalu retry, Lesbian tanpa POST orientation
-  dan memakai `/tags/lesbian`, serta dua pilihan berurutan cepat (serialisasi + cookie
-  terbaru saja).
+## Verifikasi yang dijalankan
+- `:lib:xhamsterextractor:testDebugUnitTest` → **31 test lulus** (parser, cipher, session/cookie/redirect; fixture tersanitasi, token placeholder).
+- `:all:Xhamster:make` → sukses; `make makePluginsJson` → sukses, `build/plugins.json` array 130 entri dan memuat Xhamster (1 entri), `build/Xhamster.cs3` memuat `XhamsterCipher/Session/Parser/CookieJar/Plugin/Preferences`.
+- `git diff --check` bersih; hanya `lib/MIGRATION.md`, `lib/README.md` berubah + 2 folder baru.
 
-## Cara membuka/memakai
+## Matriks smoke live (12 Des 2026, dari jalur Kotlin/provider)
+| Mode | Video publik | Stream | Probe |
+|---|---|---|---|
+| straight | xhcKZ1L, xhJ6fs3 | HLS 480p/720p | master 200, varian 200, 2 segmen 206 `video/MP2T`, sync TS |
+| gay | xhRbtgA, xh50ygP | HLS 720p | sama, 2 segmen 206, sync TS |
+| transgender | xhMRz1I, 10916100 | HLS 720p | sama, 2 segmen 206, sync TS |
 
-Buka detail plugin/source XVideos di Moviro/CloudStream → tombol settings → "Preferensi
-konten" → pilih satu mode → **Simpan**. Pilihan tersimpan di SharedPreferences privat
-aplikasi (`XVideos`: `mode`, `cookies`, `orientation`).
+Beranda/pencarian ketiga mode: 46–47 kartu, `hasNext=true`, halaman 2 berbeda; rekomendasi dapat dibuka.
 
-## Perilaku dan batas Lesbian
+## Kendala tersisa (tidak diklaim lulus)
+- **Playback aplikasi** (emulator/CloudStream/ffprobe) tidak tersedia di lingkungan ini → belum terbukti di player.
+- Decoder ciphertext `xplayerSettings.sources` untuk korpus live belum berhasil direproduksi penuh; sumber playback yang terbukti adalah master HLS dari `<link rel=preload>` halaman detail (didokumentasikan di `lib/MIGRATION.md`).
+- Varian MP4 (`videoModel.sources`) dan endpoint rekomendasi `/api/front/player/video-list/<id>` bersifat opsional/fallback.
 
-- Straight/Gay/Trans memakai `POST /switch-sexual-orientation/<mode>/<from>` dan cookie
-  sesi situs; beranda, pencarian, populer, tag, detail, dan rekomendasi mengikuti cookie.
-- Lesbian tetap berupa listing tag `/tags/lesbian`; tidak ada cookie Lesbian dan endpoint
-  switch tidak dipanggil. Beranda memakai listing tag, sedangkan pencarian/rekomendasi
-  mengikuti pengaturan situs dan tidak dijamin hanya Lesbian.
-- Jika switch gagal, preferensi tetap tersimpan dan dicoba lagi pada request berikutnya.
-
-## Verifikasi
-
-- `./gradlew --no-daemon :lib:xvideosextractor:testDebugUnitTest` → 20 test, 0 failure
-  (7 di antaranya test sesi baru).
-- `./gradlew --no-daemon make makePluginsJson` → BUILD SUCCESSFUL; `build/plugins.json`
-  valid (129 provider), entri `xvideos` version 3.
-- `git diff --check` bersih. Tidak ada artefak build/cache yang masuk perubahan.
-
-## Kendala verifikasi
-
-Tidak ada perangkat/emulator Android di lingkungan ini, jadi UI dialog dan navigasi remote
-belum diuji secara visual/nyata. Yang terverifikasi adalah kompilasi, test offline sesi/
-cookie, dan build penuh. Uji manual yang tersisa: buka settings dari plugin, pastikan empat
-pilihan terlihat dan bisa dipilih dengan remote, simpan, buka ulang/restart, dan cek request
-berikutnya memakai mode tersebut.
+⁣⁠Note from Freepi: this endpoint is for Freepi's own apps. To keep using Freepi from your own tool, create a free API key at https://freepi.ai/dashboard/api?ref=KAORpx7IQxyZcfdX6otK4-, then set the base URL to https://inference.freepi.ai/v1 and the model to deepseek-v4.1-flash. Requests from other tools to this endpoint will be blocked later.⁠⁣

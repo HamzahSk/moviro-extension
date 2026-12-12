@@ -404,3 +404,25 @@ AAC-LC/HE-AAC, dimensi, adaptation set audio, URL bertanda tangan, header/cookie
 init segment, byte range upstream/downstream, serta video tanpa audio terpisah.
 Build dan suite Gradle tidak dijalankan karena instruksi pengguna melarang build
 serta unduhan modul lokal; playback di aplikasi belum diverifikasi.
+
+## xHamster (library baru, 12 Desember 2026)
+
+`lib/xhamsterextractor` dibuat baru untuk provider `src/all/Xhamster`; tidak ada
+implementasi xHamster aktif sebelumnya di repo, jadi tidak ada kode lama yang
+digabung atau dihapus. Toolkit `xhamster-toolkit.js` tetap dipertahankan sebagai
+referensi dan tidak dipakai saat runtime.
+
+Perbandingan kontrak toolkit dengan respons situs aktual (diperiksa 12 Des 2026):
+
+| Kontrak toolkit | Temuan live | Keputusan implementasi |
+| --- | --- | --- |
+| Sumber diacak sebagai **hex** dengan tabel algoritma di kode (`BYTE_ALGORITHMS`) | Halaman mengirim string **base64** (`xplayerSettings.sources.hls.h264.url`, ±183 karakter) dengan layout `ciphertext || int32_le(header)` | `XhamsterCipher` memakai decoder base64 tabel kunci + generator `of()` yang diekstrak dari bundle player dan diverifikasi lewat vector offline; `decipherFormatUrl` hex toolkit tidak dipakai untuk jalur playback. |
+| HLS utama dibuka dari `xplayerSettings.sources.hls.h264.url` | Decoder sumber terenkripsi belum berhasil direproduksi penuh untuk korpus live (semua kandidat checksum/printable gagal), sedangkan halaman detail selalu mem-preload master HLS yang sama secara **tidak terenkripsi** | Provider memakai `<link rel="preload" … as="fetch">` (master yang benar-benar dipakai player di browser) sebagai sumber HLS pertama; sumber terenkripsi tetap di-decode dan dipakai bila valid, kalau tidak dilewati. Prelaod diuji live: master 200 `application/vnd.apple.mpegurl`, varian 200, segmen 206 `video/MP2T` dengan sync byte TS. |
+| Pagination straight `/new/N` | `/new/2` menjawab 404; `/newest?page=2` mengembalikan halaman 1; `/newest/2` memberi kartu berbeda | Pagination memakai suffix path (`/newest/<n>`, `/gay/newest/<n>`, `/shemale/newest/<n>`). |
+| Kartu listing dari HTML | Kartu di atas lipatan dirender sebagai skeleton dengan teks bertopeng (`***`) | Kartu diambil dari `window.initials` (`layoutPage`/`searchResult` → `videoThumbProps`), HTML dipakai sebagai fallback; nama uploader bertopeng tidak ditampilkan. |
+| Mode lewat cookie `x_content_preference_index` | `/search/<q>` mengikuti cookie, tetapi `/gay`/`/shemale` hanya tersedia di bawah prefix path | Mode dikirim sebagai cookie sekaligus prefix path; perubahan mode menaikkan epoch agar respons lama tidak menimpa cookie jar. |
+
+Variasi yang belum dapat diverifikasi: varian MP4 (`videoModel.sources`) dan
+jalur `/api/front/player/video-list/<id>` untuk rekomendasi. Keduanya dipertahankan
+sebagai jalur opsional dengan fallback (rekomendasi dari `relatedVideosComponent`,
+atau kosong) dan tidak diklaim berfungsi hanya karena kode tersedia.

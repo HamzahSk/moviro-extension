@@ -151,6 +151,45 @@ Fixture offline snapshot ini:
 ```
 
 
+## Xhamster
+
+`xhamsterextractor` berisi parser halaman publik xhamster.com, cookie jar ber-scope
+domain/path, `XhamsterSession`, dan port decoder `xplayerRev`.
+Provider `src/all/Xhamster` memakainya langsung; tidak ada `ExtractorApi` karena
+URL HLS berasal dari halaman detail sendiri.
+
+```kotlin
+val session = XhamsterSession(app.baseClient, XhamsterMode.STRAIGHT, storedCookies)
+session.ensureMode(XhamsterMode.SHEMALE)     // cookie mode + prefix path /shemale
+val listing = session.listing(page = 1, mode = XhamsterMode.SHEMALE, path = "/newest")
+val detail = session.video(url)              // metadata, tag, rekomendasi, sumber HLS
+```
+
+Mode konten dikirim dua kali: cookie `x_content_preference_index` dan prefix path
+(`/gay`, `/shemale`). `/search/<q>` mengikuti cookie, sedangkan listing gay/trans
+hanya tersedia di bawah prefix-nya. `XhamsterSession` menaikkan epoch saat mode
+berubah sehingga respons mode lama tidak menimpa cookie jar, dan cookie hanya
+dikirim ke host `xhamster.com` (tidak pernah ke `xhcdn.com`).
+
+Listing di atas lipatan dirender sebagai skeleton berisi teks bertopeng, sehingga
+kartu diambil dari `window.initials` (`layoutPage`/`searchResult` →
+`videoThumbProps`) dengan HTML sebagai fallback. Pagination mengikuti template
+situs berbentuk path (`/newest/2`); `?page=N` diabaikan server.
+
+Sumber playback: halaman detail mem-preload master HLS yang bertanda tangan
+(`<link rel="preload" … as="fetch">`), dan `XhamsterCipher` membuka nilai
+`xplayerSettings.sources` yang diacak. Format ciphertext:
+`ciphertext || int32_le(header)`; `header` adalah state generator dan
+`seed = header ^ key` memilih algoritma dari `order`, dengan checksum byte
+terakhir sebagai validasi. Nilai yang gagal decode dilewati, bukan ditebak
+(lihat `lib/MIGRATION.md` untuk batasan yang sudah terverifikasi).
+
+Test fixture:
+
+```bash
+./gradlew --no-daemon :lib:xhamsterextractor:testDebugUnitTest
+```
+
 ## XVideos
 
 `xvideosextractor` berisi parser halaman publik xvideos.com, cookie jar, dan
