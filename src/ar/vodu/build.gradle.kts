@@ -1,8 +1,8 @@
-version = 2
+version = 4
 
 cloudstream {
     description = "تاكد من انك تفتحه في العراق 🇮🇶 وعلى شبكة مدعومة"
-    authors = listOf("ExtremeBoy")
+    authors = listOf("RockyRec")
     language = "ar"
 
     status = 3

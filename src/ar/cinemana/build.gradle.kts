@@ -1,8 +1,8 @@
-version = 2
+version = 4
 
 cloudstream {
     description = "لا يعمل خارج العراق او اي شبكة غير ايرثلنك"
-    authors = listOf("ExtremeBoy")
+    authors = listOf("RockyRec")
     language = "ar"
 
     status = 3

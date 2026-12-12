@@ -1,9 +1,9 @@
-version = 2
+version = 4
 
 cloudstream {
     description = "The largest movie link store in Bangladesh"
     language = "bn"
-    authors = listOf("ExtremeBoy")
+    authors = listOf("RockyRec")
     status = 3 // Preserves down status; otherwise beta until playback is verified.
     tvTypes = listOf("NSFW", "Movie", "TvSeries", "AnimeMovie", "AsianDrama")
     iconUrl = "https://www.google.com/s2/favicons?domain=mlsbd.co&sz=%size%"

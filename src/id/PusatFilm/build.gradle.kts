@@ -1,0 +1,13 @@
+version = 8
+
+cloudstream {
+    language = "id"
+    authors = listOf("RockyRec")
+    status = 1
+    tvTypes = listOf("Movie", "TvSeries")
+    iconUrl = "https://www.google.com/s2/favicons?domain=https://new1.pusatfilm21info.com&sz=%size%"
+}
+
+dependencies { implementation(project(":lib:hydrax")) }
+
+dependencies { implementation(project(":lib:kotakajaib")) }

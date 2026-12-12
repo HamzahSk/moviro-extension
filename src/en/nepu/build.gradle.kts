@@ -1,4 +1,4 @@
-version = 2
+version = 4
 
 dependencies {
     implementation("com.google.android.material:material:1.12.0")
@@ -6,7 +6,7 @@ dependencies {
 
 cloudstream {
     language = "en"
-    authors = listOf("ExtremeBoy")
+    authors = listOf("RockyRec")
     status = 3 // Migrated; playback has not yet been verified on a device.
     tvTypes = listOf("Movie", "TvSeries", "Anime", "AnimeMovie", "Cartoon")
     iconUrl = "https://www.google.com/s2/favicons?domain=nepu.io&sz=%size%"

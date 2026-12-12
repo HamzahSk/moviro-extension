@@ -36,20 +36,22 @@ Aturan penamaan:
 
 - `<lang>` = kode bahasa CloudStream: `id`, `en`, atau `all` (multi-bahasa).
   Ikuti nilai `language` di blok `cloudstream { }` modul tersebut.
-- `<ekstension>` = nama situs/provider yang dinormalisasi: huruf kecil, kata
-  dipisah `-` (contoh `anime-indo`, `arrow-tv`, `pusat-film`, `ca3d`, `lk21`).
-- Path Gradle modul = `:<lang>:<ekstension>` (contoh `:id:anichin:make`).
+- `<ekstension>` = nama situs/provider dengan kapitalisasi yang mudah dibaca, tanpa
+  tanda hubung (contoh `AnimeIndo`, `ArrowTV`, `PusatFilm`, `CA3D`, `LK21`).
+- Path Gradle modul = `:<lang>:<ekstension>` (contoh `:id:Anichin:make`).
 - Path Gradle library = `:lib:<modul>` (contoh `:lib:core`). Library otomatis
   terdaftar jika memiliki `build.gradle.kts` dan direktori `src/main/kotlin`.
 
 Modul yang ada:
 
 ```
-src/id/ : anichin, animasu, anime-indo, bluray-ufr, ca3d, donghub, gfy-multimedx,
-          idlix, kuramanime, kuronime, layar-asia, lk21, movie-box, nekopoi, nimegami,
-          oploverz, otakudesu, pahe, pusat-film, rebahin, semi-rebahin, sokuja, yunshan-id
-src/en/ : arrow-tv, hanime
-src/all/ : bilibili-tv, movy
+src/all/ : BilibiliTV, JustPlay, Movy, MultiMovies, NetNaija, NetNaijaBox, Play4U, TheMoviesFlix, TorrentsV1, XVideos
+src/ar/ : 5TV, Aflaam, Akwam, AlooyTV, AnimePhoenix, AnimeRift, AnimeWitcher, Anime3rb, Anime4up, Animerco, ArabicToons, Asia2TV, Bristege, Carateen, Cartoony, Cee, CimaClub, Cimalight, Cimatn, Cinemana, CleanWatch, ConanAraby, DimaToon, EgyBest, EgyWatch, EgyDead, Elif, FaselHDX, Krmzy, LarozaTV, LodyNet, MyCima, OscarTV, PGMED, Qeseh, QFilm, ShahidWBas, Shahid4U, StarDima, SyriaLive, TopCima, TukTukCima, TuniflexBlog, Tuniflix, TVGarden, Viu, Vodu, WeCima, WitAnime, YacineTV, YouTube
+src/bn/ : BanglaPlex, BDIXBDIPTV, BDIXCircleFTP, BDIXCloudTV, BDIXDflix, BDIXDhakaFlix, BDIXRoarZone, CineDoze, EMWBD, MLSBD
+src/en/ : AniChan, AniHosts, AniKotoAnime, AniLight, AniPM, AniSuge, AniWaves, Anidap, ANV, ArrowTV, DamiTV, GoTaku, Hanime, Kdesa, LiveTV, MoviPK, Nepu, NineAnime, RaghavAnime, ReAnime, ReplayMatch, TwoDHive, VegaMovies, XAnime
+src/hi/ : 9KMovies, AnimeWorldIndia, EliteStreams, HDHub4U, HiCine, LiveTGTV, MP4Moviez, RareAnimesIndia, Toonix
+src/id/ : Anichin, Animasu, AnimeInWeb, AnimeIndo, BlurayUFR, CA3D, Donghub, GfyMultimedx, Idlix, Kuramanime, Kuronime, LayarAsia, LK21, MovieBox, NekoPoi, Nimegami, Oploverz, Otakudesu, Pahe, PusatFilm, Rebahin, SemiRebahin, Sokuja, YunshanID
+src/th/ : AnimeTH
 ```
 
 ## Library ekstraktor bersama
@@ -135,7 +137,7 @@ Hasil yang diharapkan:
 Kompilasi satu modul saja saat iterasi cepat:
 
 ```bash
-./gradlew --no-daemon :id:anichin:make
+./gradlew --no-daemon :id:Anichin:make
 ```
 
 Untuk perubahan library yang mempunyai unit test, jalankan test modul terkait,
@@ -155,9 +157,9 @@ jangan menyatakan build atau test lulus tanpa hasil eksekusi.
 
 ## Menambah provider baru
 
-1. Buat folder `src/<lang>/<nama-ternormalisasi>/` dengan `build.gradle.kts`
+1. Buat folder `src/<lang>/<NamaProvider>/` dengan `build.gradle.kts`
    berisi `version = 2` dan blok `cloudstream { language = "<lang>";
-   authors = listOf("ExtremeBoy"); status = 1; tvTypes = listOf(...);
+   authors = listOf("RockyRec"); status = 1; tvTypes = listOf(...);
    iconUrl = "https://www.google.com/s2/favicons?domain=<situs>&sz=%size%" }`.
    `<lang>` harus sama dengan folder induknya (`id`, `en`, atau `all`).
 2. Tambahkan `<Ekstensi>.kt` (`class <Ekstensi> : MainAPI()`) dan

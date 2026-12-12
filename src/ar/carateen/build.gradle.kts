@@ -1,8 +1,8 @@
-version = 3
+version = 5
 
 cloudstream {
     description = "عد بالزمن للوراء وشاهد كارتون الطفولة ✨"
-    authors = listOf("ExtremeBoy")
+    authors = listOf("RockyRec")
     language = "ar"
 
     status = 3

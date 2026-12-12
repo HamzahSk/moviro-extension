@@ -1,11 +1,11 @@
-version = 2
+version = 4
 
 dependencies {
     implementation(project(":lib:cartoony"))
 }
 
 cloudstream {
-    authors = listOf("ExtremeBoy")
+    authors = listOf("RockyRec")
     language = "ar"
     status = 3
     tvTypes = listOf("TvSeries", "Anime", "Movie")

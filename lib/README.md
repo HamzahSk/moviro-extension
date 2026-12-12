@@ -53,6 +53,8 @@ Lihat [inventaris dan keputusan deduplikasi](MIGRATION.md).
 
 Pengujian fixture mencakup konversi callback, URL bertanda tangan, subtitle/audio,
 header, rendition HLS, bentuk subtitle Dailymotion, Blogger modern, dan Synchrony.
+Regresi audio Dailymotion fMP4 (codec DASH, header, URL signed dan byte range)
+dicakup oleh `./gradlew --no-daemon :lib:hlsdash:testDebugUnitTest`.
 Pengujian unpacker dan server range/dekripsi MEGA dari sumber lama ikut dipindahkan.
 Dependency serialization/cryptography pada `core` hanya untuk runtime pengujian
 API CloudStream di JVM, karena inisialisasi registry host memerlukannya; keduanya
@@ -152,7 +154,7 @@ Fixture offline snapshot ini:
 ## XVideos
 
 `xvideosextractor` berisi parser halaman publik xvideos.com, cookie jar, dan
-`XvideosSession`. Provider `src/all/xvideos` memakainya langsung; tidak ada
+`XvideosSession`. Provider `src/all/XVideos` memakainya langsung; tidak ada
 `ExtractorApi` yang perlu didaftarkan karena URL HLS/MP4 berasal dari halaman
 detail sendiri.
 

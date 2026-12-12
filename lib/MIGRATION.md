@@ -343,7 +343,7 @@ cryptography hanya dipakai API CloudStream dalam JVM, bukan dependency plugin.
 | Katalog | Beranda `/` + `/new/<n>`, best bulanan `/best/<YYYY-MM>[/n]`, tag `/tags/<slug>[/n]`, pencarian `/?k=&p=` (indeks `p` 0-based, berbeda dari beranda), detail `/video.<eid>/<slug>`, rekomendasi dari `var video_related`. |
 | Mode | Preferensi disimpan di `SharedPreferences` provider; sesi memakai cookie `session_token`. POST `/switch-sexual-orientation/<mode>/<from>` terverifikasi 302 untuk straight/gay/trans dan 404 untuk lesbian, sehingga lesbian memakai `/tags/lesbian` tanpa POST. Cookie `Set-Cookie` dipecah per baris (bukan koma; `Expires` mengandung koma) dan menyimpan domain/path/expiry/secure/HttpOnly. Respons dari mode lama dibuang lewat penghitung epoch; preferensi diterapkan ulang bila `session_token` hilang. |
 | Playback | `setVideoHLS` (master + varian relative), `setVideoUrlHigh` (360p), `setVideoUrlLow` (240p). Query bertanda tangan dipertahankan; referer/UA dikirim ke CDN tanpa cookie situs. Tidak ada URL halaman HTML yang dikembalikan. |
-| Konten | Seluruh metadata, katalog, pencarian, rekomendasi, dan detail memakai `TvType.NSFW`; provider `src/all/xvideos` versi 2. |
+| Konten | Seluruh metadata, katalog, pencarian, rekomendasi, dan detail memakai `TvType.NSFW`; provider `src/all/XVideos` versi 2. |
 
 Probe manual terhadap situs publik (harness sementara, tidak dikomit): beranda 48 item,
 halaman 2 berbeda 27 item, pencarian 27, best 26, gay 47, trans 48, lesbian 24;
@@ -373,3 +373,34 @@ plugin dikompilasi tanpa error signature/constructor; `OkruExtractor` tetap
 file `OkruExtractor.kt` duplikat di root repo sudah tidak ada pada HEAD. Karena
 perilaku Okru tidak berubah, tidak ada versi provider pemakai yang dinaikkan dan
 tidak ada fixture Okru baru; suite Okru memang belum memiliki test sendiri.
+
+## Dailymotion: audio fMP4 pada player CloudStream
+
+Perbandingan dilakukan terhadap kode aktif, riwayat `c38c624`/`a9efb59`, dan
+salinan Aniyomi di `dailymotionextractor/`. Alur fMP4 Aniyomi mengandalkan FFmpeg:
+manifest DASH hasil adapter hanya mencantumkan `audio/mp4`/`video/mp4`, tanpa
+`codecs`. Player CloudStream memerlukan codec untuk mengenali sample MIME type
+rendition audio sebelum memilih decoder. Karena itu adapter sekarang membaca
+`CODECS` dan `RESOLUTION` dari varian master yang dipilih, menulis codec audio
+serta video secara terpisah, dan menambahkan `contentType` pada adaptation set.
+Codec AAC-LC dan HE-AAC mengikuti playlist, bukan diasumsikan sama.
+
+| Varian / kontrak aktif | Perilaku yang dipertahankan atau diperbaiki |
+| --- | --- |
+| Metadata publik, URL video/embed/short dan query `video=` | Jalur metadata cepat serta fallback HTML tetap tersedia. |
+| Video berpassword | OAuth/GraphQL, cookie dan header khusus diteruskan ke master, media playlist dan segmen seperti sebelumnya. |
+| fMP4 dengan audio terpisah | HLS master `Auto` ditawarkan pertama untuk audio default/pilihan bahasa native. Pilihan DASH per kualitas/bahasa tetap tersedia dengan codec asli agar dikenali player CloudStream. |
+| MPEG-TS / metadata format campuran | Jalur HLS dan daftar kualitas/audio lama dipertahankan. |
+| Audio embedded / tanpa rendition terpisah | Tetap HLS; tidak membuat adaptation set audio palsu. |
+| Codec master tidak tersedia/tidak dikenal | Pilihan HLS Auto tetap tersedia; permintaan DASH memberi error bermakna dan tidak mengarang codec. |
+| Header, URL bertanda tangan, subtitle, range dan seek | Header master/media/segmen, query encoding, subtitle semua varian, dan adapter range/seek lama dipertahankan. DASH membaca master sekali lagi saat manifest lokal diminta. |
+
+Pemakai langsung/transitif yang dinaikkan versinya: Anichin, CA3D, Donghub,
+YunshanID (`embedded` → `dailymotionextractor` → `hlsdash`). Resolver
+`QesehDailymotionExtractor` memiliki kontrak terpisah dan tidak diganti.
+
+Fixture offline baru pada `:lib:hlsdash:testDebugUnitTest` memeriksa codec
+AAC-LC/HE-AAC, dimensi, adaptation set audio, URL bertanda tangan, header/cookie,
+init segment, byte range upstream/downstream, serta video tanpa audio terpisah.
+Build dan suite Gradle tidak dijalankan karena instruksi pengguna melarang build
+serta unduhan modul lokal; playback di aplikasi belum diverifikasi.

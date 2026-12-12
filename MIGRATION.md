@@ -11,20 +11,20 @@ lebih lama tidak tersedia. Kode aktif dan seluruh call site diperiksa terlebih d
 
 | Asal | Modul tujuan | Hasil / perilaku yang dipertahankan |
 | --- | --- | --- |
-| `source/9kMovies` | `src/hi/9k-movies` | Info + Org dalam satu plugin; pagination, season/episode, Linkszilla, MobileJSR CSRF/cookie, UploadFlix, WatchOnline dan kebijakan seekable HTTP 206 dipertahankan. |
-| `source/BanglaPlex` | `src/bn/bangla-plex` | Katalog movie/serial, metadata/trailer, PasteURL/PasteTot, StreamHG/Vibuxer serta jalur GDFlix indirect R2/Pixeldrain dipertahankan. |
-| `source/BdixBdipTV` | `src/bn/bdix-bdip-tv` | Dua provider BDIPTV + IPTVIDN, kategori live, pemeriksaan M3U, fallback liveServer dan payload JSON/legacy. |
-| `source/BdixCircleftp` | `src/bn/bdix-circleftp` | API domain/IP fallback, pencarian/pagination, episode/anime; playback domain + Direct IP dan header identity/Connection tetap. |
-| `source/BdixCloudTV` | `src/bn/bdix-cloud-tv` | Katalog base64, filter channel aktif, pencarian fuzzy; decoder player base64 dan pemeriksaan M3U di library. Status down asal tetap 0. |
-| `source/BdixDflix` | `src/bn/bdix-dflix` | Dua katalog movie/serial, season, pemeran/rekomendasi dan direct VIDEO. Status down asal tetap 0. |
-| `source/BdixDhakaFlix` | `src/bn/bdix-dhaka-flix` | Empat varian server 14/7/9/12 dalam satu plugin; penelusuran direktori/episode/search dan VIDEO. Status down asal tetap 0. |
-| `source/BdixRoarZone` | `src/bn/bdix-roar-zone` | Satu sesi Emby public guest untuk katalog/playback, mutex dan retry 401; PlaybackInfo/item fallback, direct + HLS, subtitle/kualitas dan format media tetap. |
-| `source/CineDoze` | `src/bn/cine-doze` | Kategori, poster, series/episode, /links redirect, SaveLinks text POST/cookie, GDFlix/MultiCloud/GDx/FilePress. |
-| `source/EmwBD` | `src/bn/emw-bd` | WordPress API/cache single-flight, kategori/detail/episode mediaData; ECloud stream+file, ToxCloud, Pixeldrain worker, Lulu fallback dan Instant prioritas rendah. |
-| `source/Mlsbd` | `src/bn/mlsbd` | WordPress API/cache + HTML fallback, kategori/detail/episode; SaveLinks, GDFlix/MultiCloud/GDx/FilePress. |
-| `source/MoviPK` | `src/en/movi-pk` | Katalog movie/serial, kualitas dan server; BBUpload AJAX/download alias dengan referer dan signed URL. |
-| `source/Mp4Moviez` | `src/hi/mp4-moviez` | Katalog, pencarian/detail, direct FastxMp4 dan links4mad POST/extractor; alias StreamTape .site/.to dan Dood. |
-| `source/TheMoviesFlix` | `src/all/the-movies-flix` | Digabung dalam artefak yang sudah ada; katalog Inggris TheMoviesFlix dan Hindi TheMoviesFlixHindi tetap dua MainAPI untuk domain/layout berbeda. Modul pindah en → all, versi 2 → 3. Parser mfx/drive/FastDL/VCloud/VegaDrive/FilePress lama tidak ditimpa; varian Hindi MobileJSR/veryfastdownload/GDFlix/HubCloud ikut library yang sama. |
+| `source/9kMovies` | `src/hi/9KMovies` | Info + Org dalam satu plugin; pagination, season/episode, Linkszilla, MobileJSR CSRF/cookie, UploadFlix, WatchOnline dan kebijakan seekable HTTP 206 dipertahankan. |
+| `source/BanglaPlex` | `src/bn/BanglaPlex` | Katalog movie/serial, metadata/trailer, PasteURL/PasteTot, StreamHG/Vibuxer serta jalur GDFlix indirect R2/Pixeldrain dipertahankan. |
+| `source/BdixBdipTV` | `src/bn/BDIXBDIPTV` | Dua provider BDIPTV + IPTVIDN, kategori live, pemeriksaan M3U, fallback liveServer dan payload JSON/legacy. |
+| `source/BdixCircleftp` | `src/bn/BDIXCircleFTP` | API domain/IP fallback, pencarian/pagination, episode/anime; playback domain + Direct IP dan header identity/Connection tetap. |
+| `source/BdixCloudTV` | `src/bn/BDIXCloudTV` | Katalog base64, filter channel aktif, pencarian fuzzy; decoder player base64 dan pemeriksaan M3U di library. Status down asal tetap 0. |
+| `source/BdixDflix` | `src/bn/BDIXDflix` | Dua katalog movie/serial, season, pemeran/rekomendasi dan direct VIDEO. Status down asal tetap 0. |
+| `source/BdixDhakaFlix` | `src/bn/BDIXDhakaFlix` | Empat varian server 14/7/9/12 dalam satu plugin; penelusuran direktori/episode/search dan VIDEO. Status down asal tetap 0. |
+| `source/BdixRoarZone` | `src/bn/BDIXRoarZone` | Satu sesi Emby public guest untuk katalog/playback, mutex dan retry 401; PlaybackInfo/item fallback, direct + HLS, subtitle/kualitas dan format media tetap. |
+| `source/CineDoze` | `src/bn/CineDoze` | Kategori, poster, series/episode, /links redirect, SaveLinks text POST/cookie, GDFlix/MultiCloud/GDx/FilePress. |
+| `source/EmwBD` | `src/bn/EMWBD` | WordPress API/cache single-flight, kategori/detail/episode mediaData; ECloud stream+file, ToxCloud, Pixeldrain worker, Lulu fallback dan Instant prioritas rendah. |
+| `source/Mlsbd` | `src/bn/MLSBD` | WordPress API/cache + HTML fallback, kategori/detail/episode; SaveLinks, GDFlix/MultiCloud/GDx/FilePress. |
+| `source/MoviPK` | `src/en/MoviPK` | Katalog movie/serial, kualitas dan server; BBUpload AJAX/download alias dengan referer dan signed URL. |
+| `source/Mp4Moviez` | `src/hi/MP4Moviez` | Katalog, pencarian/detail, direct FastxMp4 dan links4mad POST/extractor; alias StreamTape .site/.to dan Dood. |
+| `source/TheMoviesFlix` | `src/all/TheMoviesFlix` | Digabung dalam artefak yang sudah ada; katalog Inggris TheMoviesFlix dan Hindi TheMoviesFlixHindi tetap dua MainAPI untuk domain/layout berbeda. Modul pindah en → all, versi 2 → 3. Parser mfx/drive/FastDL/VCloud/VegaDrive/FilePress lama tidak ditimpa; varian Hindi MobileJSR/veryfastdownload/GDFlix/HubCloud ikut library yang sama. |
 
 Provider baru versi 2, authors ExtremeBoy; status 3/beta kecuali tiga modul BDIX
 berstatus down pada sumber yang tetap 0. Bahasa bn/hi/en mengikuti metadata dan
@@ -141,50 +141,50 @@ AGENTS, prompt, atau workflow rilis.
 
 | Asal | Tujuan | Status / kemampuan |
 | --- | --- | --- |
-| `source/5TV` | `src/ar/5tv` | Baru, versi 2; katalog, AJAX episode, pemilihan server dan callback stream. |
-| `source/Aflaam` | `src/ar/aflaam` | Baru, versi 2; kartu film/serial, kualitas, halaman watch dan iframe. |
-| `source/Aia2tv 2` | `src/ar/asia2tv` | Baru, versi 2; katalog drama Asia, episode dan server. |
-| `source/Akwam` | `src/ar/akwam` | Baru, versi 2; domain redirect, season/episode, kualitas dan download. |
-| `source/Alooytv` | `src/ar/alooy-tv` | Baru, versi 2; discovery domain, homepage paralel, episode dan video/source. |
-| `source/Anim3rb` | `src/ar/anime3rb` | Baru, versi 2; sesi Cloudflare, vid3rb player, kualitas dan header; builder link diperbaiki agar header/referer benar-benar diterapkan. |
-| `source/Anime-Phoenix` | `src/ar/anime-phoenix` | Baru, versi 2; katalog anime, solver Cloudflare, pergantian domain dan pemilihan player. |
-| `source/Anime4up` | `src/ar/anime4up` | Baru, versi 2; katalog anime, AJAX, MegaMax/Share4Max, server paralel dan MEGA. |
-| `source/AnimeRift` | `src/ar/anime-rift` | Baru, versi 2; registrasi publik Firebase/perangkat, cache, katalog dan API stream. |
-| `source/Animerco` | `src/ar/animerco` | Baru, versi 2; AJAX server, subtitle, Videa/Mail.ru/YonaPlay, EarnVids dan fallback; callback channel tanpa runBlocking. |
-| `source/Animewitcher` | `src/ar/anime-witcher` | Baru, versi 2; Algolia/Firestore, episode, server words, redirect dan settings. |
-| `source/Bristege` | `src/ar/bristege` | Baru, versi 2; katalog serial, episode dan server. |
-| `source/Carateen` | `src/ar/carateen` | Digabung, versi 3; API SP/TG/live baru + katalog/deep-link SP/VOD/Pegasus lama dalam satu plugin. |
-| `source/Cee` | `src/ar/cee` | Baru, versi 2; katalog Cinemana, aktor/season dan transcoddedFiles. |
-| `source/CimaClub` | `src/ar/cima-club` | Baru, versi 2; katalog film/serial, episode dan iframe. |
-| `source/Cimalight` | `src/ar/cimalight` | Baru, versi 2; katalog, sesi challenge dan dispatcher host bersama. |
-| `source/Cimatn` | `src/ar/cimatn` | Baru, versi 2; katalog/API dan server; status broken 0 sumber tetap dipertahankan. |
-| `source/Egy` | `src/ar/egy-watch` | Baru, versi 2; host config, katalog, season/episode dan API video. |
-| `source/Egydead` | `src/ar/egydead` | Baru, versi 2; sesi Cloudflare, katalog/episode, MegaMax dan dispatcher. |
-| `source/Elif` | `src/ar/elif` | Baru, versi 2; katalog, solver Cloudflare dan stream. |
-| `source/Faselhd` | `src/ar/fasel-hdx` | Digabung, versi 3; katalog/paginasi/settings sumber + FaselHDX lama, prewarm/Cloudflare/WebView, timeout dan saved-link lama. |
-| `source/Krmzy` | `src/ar/krmzy` | Baru, versi 2; katalog, referer fallback dan player Packer. |
-| `source/LarozaTv` | `src/ar/laroza-tv` | Baru, versi 2; katalog/paginasi pencarian, parser player dan dispatcher. |
-| `source/Lodynet` | `src/ar/lody-net` | Baru, versi 2; katalog, Inertia/StreamP2P dan server. |
-| `source/MyCimaProvider` | `src/ar/my-cima` | Baru, versi 2; katalog, season/episode, server, domain redirect dan dispatcher. |
-| `source/OscarTv` | `src/ar/oscar-tv` | Baru, versi 2; katalog IPTV, payload, kualitas dan header; status 0 tetap; donation dibuang. |
-| `source/Replaymatch` | `src/en/replaymatch` | Baru, versi 2; katalog replay olahraga, pagination, preferensi dan player. |
-| `source/Shahid4u` | `src/ar/shahid4u` | Digabung, versi 3; domain/katalog/server baru + katalog Anime dan parser lama; registry FastVid/FastVed tetap. |
-| `source/Shahidwbas` | `src/ar/shahid-w-bas` | Baru, versi 2; katalog, episode dan iframe. |
-| `source/Syria-live` | `src/ar/syria-live` | Baru, versi 2; jadwal pertandingan, channel, cache dan stream. |
-| `source/TVgarden` | `src/ar/tv-garden` | Baru, versi 2; negara/channel/sumber, live langsung dan registry YouTube. |
-| `source/Topcinema` | `src/ar/topcima` | Digabung, versi 3; katalog/player sumber + Topcima lama, Vidtube/Packer dan WebView dalam satu plugin. |
-| `source/TukTukcima` | `src/ar/tuk-tuk-cima` | Baru, versi 2; katalog, Inertia/StreamP2P, Videoland dengan header Android/CDN asal. |
-| `source/TuniflexBlog` | `src/ar/tuniflex-blog` | Baru, versi 2; Blogger feed, season, episode dan player. |
-| `source/Tuniflix` | `src/ar/tuniflix` | Baru, versi 2; katalog, Inertia dan iframe. |
-| `source/Viu` | `src/ar/viu` | Baru, versi 2; token aplikasi publik, katalog, detail, subtitle dan kualitas. |
-| `source/Vodu` | `src/ar/vodu` | Baru, versi 2; katalog, API kualitas dan subtitle. |
-| `source/Wecima` | `src/ar/wecima` | Baru, versi 2; katalog, season/episode, AJAX dan dispatcher. |
-| `source/Witanime` | `src/ar/witanime` | Baru, versi 2; sesi engine/cookie, gate/token server, MEGA dan host tambahan. |
-| `source/Yacintv` | `src/ar/yacine-tv` | Baru, versi 2; Firebase/public installation, settings dan API channel. |
-| `source/Youtube` | `src/ar/youtube` | Baru, versi 2; katalog, playlist/Shorts, pagination, settings dan preferensi asal; playback memakai YouTube bersama dengan HLS/DASH/audio/subtitle. |
-| `source/cinemana` | `src/ar/cinemana` | Baru, versi 2; katalog/aktor/season, dynamic host cache, preferensi dan transcoddedFiles. |
-| `source/dima-toon` | `src/ar/dima-toon` | Baru, versi 2; katalog, template/load-more, episode dan player. |
-| `source/eseek` | `src/ar/qeseh` | Baru, versi 2; katalog drama, payload server dan Dailymotion. |
+| `source/5TV` | `src/ar/5TV` | Baru, versi 2; katalog, AJAX episode, pemilihan server dan callback stream. |
+| `source/Aflaam` | `src/ar/Aflaam` | Baru, versi 2; kartu film/serial, kualitas, halaman watch dan iframe. |
+| `source/Aia2tv 2` | `src/ar/Asia2TV` | Baru, versi 2; katalog drama Asia, episode dan server. |
+| `source/Akwam` | `src/ar/Akwam` | Baru, versi 2; domain redirect, season/episode, kualitas dan download. |
+| `source/Alooytv` | `src/ar/AlooyTV` | Baru, versi 2; discovery domain, homepage paralel, episode dan video/source. |
+| `source/Anim3rb` | `src/ar/Anime3rb` | Baru, versi 2; sesi Cloudflare, vid3rb player, kualitas dan header; builder link diperbaiki agar header/referer benar-benar diterapkan. |
+| `source/Anime-Phoenix` | `src/ar/AnimePhoenix` | Baru, versi 2; katalog anime, solver Cloudflare, pergantian domain dan pemilihan player. |
+| `source/Anime4up` | `src/ar/Anime4up` | Baru, versi 2; katalog anime, AJAX, MegaMax/Share4Max, server paralel dan MEGA. |
+| `source/AnimeRift` | `src/ar/AnimeRift` | Baru, versi 2; registrasi publik Firebase/perangkat, cache, katalog dan API stream. |
+| `source/Animerco` | `src/ar/Animerco` | Baru, versi 2; AJAX server, subtitle, Videa/Mail.ru/YonaPlay, EarnVids dan fallback; callback channel tanpa runBlocking. |
+| `source/Animewitcher` | `src/ar/AnimeWitcher` | Baru, versi 2; Algolia/Firestore, episode, server words, redirect dan settings. |
+| `source/Bristege` | `src/ar/Bristege` | Baru, versi 2; katalog serial, episode dan server. |
+| `source/Carateen` | `src/ar/Carateen` | Digabung, versi 3; API SP/TG/live baru + katalog/deep-link SP/VOD/Pegasus lama dalam satu plugin. |
+| `source/Cee` | `src/ar/Cee` | Baru, versi 2; katalog Cinemana, aktor/season dan transcoddedFiles. |
+| `source/CimaClub` | `src/ar/CimaClub` | Baru, versi 2; katalog film/serial, episode dan iframe. |
+| `source/Cimalight` | `src/ar/Cimalight` | Baru, versi 2; katalog, sesi challenge dan dispatcher host bersama. |
+| `source/Cimatn` | `src/ar/Cimatn` | Baru, versi 2; katalog/API dan server; status broken 0 sumber tetap dipertahankan. |
+| `source/Egy` | `src/ar/EgyWatch` | Baru, versi 2; host config, katalog, season/episode dan API video. |
+| `source/Egydead` | `src/ar/EgyDead` | Baru, versi 2; sesi Cloudflare, katalog/episode, MegaMax dan dispatcher. |
+| `source/Elif` | `src/ar/Elif` | Baru, versi 2; katalog, solver Cloudflare dan stream. |
+| `source/Faselhd` | `src/ar/FaselHDX` | Digabung, versi 3; katalog/paginasi/settings sumber + FaselHDX lama, prewarm/Cloudflare/WebView, timeout dan saved-link lama. |
+| `source/Krmzy` | `src/ar/Krmzy` | Baru, versi 2; katalog, referer fallback dan player Packer. |
+| `source/LarozaTv` | `src/ar/LarozaTV` | Baru, versi 2; katalog/paginasi pencarian, parser player dan dispatcher. |
+| `source/Lodynet` | `src/ar/LodyNet` | Baru, versi 2; katalog, Inertia/StreamP2P dan server. |
+| `source/MyCimaProvider` | `src/ar/MyCima` | Baru, versi 2; katalog, season/episode, server, domain redirect dan dispatcher. |
+| `source/OscarTv` | `src/ar/OscarTV` | Baru, versi 2; katalog IPTV, payload, kualitas dan header; status 0 tetap; donation dibuang. |
+| `source/Replaymatch` | `src/en/ReplayMatch` | Baru, versi 2; katalog replay olahraga, pagination, preferensi dan player. |
+| `source/Shahid4u` | `src/ar/Shahid4U` | Digabung, versi 3; domain/katalog/server baru + katalog Anime dan parser lama; registry FastVid/FastVed tetap. |
+| `source/Shahidwbas` | `src/ar/ShahidWBas` | Baru, versi 2; katalog, episode dan iframe. |
+| `source/Syria-live` | `src/ar/SyriaLive` | Baru, versi 2; jadwal pertandingan, channel, cache dan stream. |
+| `source/TVgarden` | `src/ar/TVGarden` | Baru, versi 2; negara/channel/sumber, live langsung dan registry YouTube. |
+| `source/Topcinema` | `src/ar/TopCima` | Digabung, versi 3; katalog/player sumber + Topcima lama, Vidtube/Packer dan WebView dalam satu plugin. |
+| `source/TukTukcima` | `src/ar/TukTukCima` | Baru, versi 2; katalog, Inertia/StreamP2P, Videoland dengan header Android/CDN asal. |
+| `source/TuniflexBlog` | `src/ar/TuniflexBlog` | Baru, versi 2; Blogger feed, season, episode dan player. |
+| `source/Tuniflix` | `src/ar/Tuniflix` | Baru, versi 2; katalog, Inertia dan iframe. |
+| `source/Viu` | `src/ar/Viu` | Baru, versi 2; token aplikasi publik, katalog, detail, subtitle dan kualitas. |
+| `source/Vodu` | `src/ar/Vodu` | Baru, versi 2; katalog, API kualitas dan subtitle. |
+| `source/Wecima` | `src/ar/WeCima` | Baru, versi 2; katalog, season/episode, AJAX dan dispatcher. |
+| `source/Witanime` | `src/ar/WitAnime` | Baru, versi 2; sesi engine/cookie, gate/token server, MEGA dan host tambahan. |
+| `source/Yacintv` | `src/ar/YacineTV` | Baru, versi 2; Firebase/public installation, settings dan API channel. |
+| `source/Youtube` | `src/ar/YouTube` | Baru, versi 2; katalog, playlist/Shorts, pagination, settings dan preferensi asal; playback memakai YouTube bersama dengan HLS/DASH/audio/subtitle. |
+| `source/cinemana` | `src/ar/Cinemana` | Baru, versi 2; katalog/aktor/season, dynamic host cache, preferensi dan transcoddedFiles. |
+| `source/dima-toon` | `src/ar/DimaToon` | Baru, versi 2; katalog, template/load-more, episode dan player. |
+| `source/eseek` | `src/ar/Qeseh` | Baru, versi 2; katalog drama, payload server dan Dailymotion. |
 | `source/Rate` | Tidak diterbitkan | UI penilaian plugin yang membuka dialog dan mengembalikan homepage kosong; tidak menyediakan film, episode atau stream. Dipertahankan sebagai utilitas sumber, bukan provider kosong. |
 | `source/gradle` | Tidak diimpor | Wrapper/toolchain asal, bukan runtime provider/library. |
 
@@ -321,18 +321,18 @@ wrapper, Maven lokal, framework asal, atau dependency aplikasi baru yang diimpor
 
 | Asal | Modul tujuan | Resolver / fitur yang dipertahankan |
 | --- | --- | --- |
-| `source/ArabicToons` | `src/ar/arabic-toons` | `arabictoons`: video/source, iframe video_url, dan endpoint download. |
-| `source/Carateen` | `src/ar/carateen` | `carateen` + `spacetoongo`: katalog SP, AES envelope, SP episode/link, VOD dan Pegasus. |
-| `source/Cartoony` | `src/ar/cartoony` | `cartoony` + `spacetoongo`: gabungan katalog SP/legacy, episode, AES, VOD, Pegasus dan fallback legacy. |
-| `source/ConanAraby` | `src/ar/conan-araby` | `conanaraby`: katalog/episode, iframe video_url dan sumber player. |
-| `source/DriveM3UProvider` | `src/ar/clean-watch` | `cleanwatch`: playlist M3U publik, Movie/Series/Live, metadata TMDB opsional dan Dood/myvidplay melalui registry. |
-| `source/Egibest` | `src/ar/egibest` | `egibest`: katalog, loadIframe onclick, iframe, registry host dan WebView fallback. |
-| `source/FaselHDX` | `src/ar/fasel-hdx` | `faselhdx`: satu sesi Cloudflare, prewarm, retry, AJAX search, episode dan player WebView. |
-| `source/PGMED` | `src/ar/pgmed` | `googledriveextractor/DrivePlaybackResolver`: katalog Drive sumber, Cinemeta, get_video_info/HLS, kualitas muxed, cookie/form global, UUID /uc dan direct fallback. |
-| `source/QFilm` | `src/ar/qfilm` | `qfilm` + `vidmolyextractor`: katalog, server, VidMoly mirror asli, registry dan scan MP4/HLS. |
-| `source/Shahid4u` | `src/ar/shahid4u` | `shahid4u` + `earnvids`: katalog, server ranking, Cloudflare, WebView dan FastVid/FastVed. |
-| `source/StarDima` | `src/ar/star-dima` | `stardima`: season/episode, Hyperwatching GET/POST, server/iframe dan stream fallback. |
-| `source/Topcima` | `src/ar/topcima` | `topcima`: Cloudflare, Vidtube, unpacking, WebView-first dan pilihan server. |
+| `source/ArabicToons` | `src/ar/ArabicToons` | `arabictoons`: video/source, iframe video_url, dan endpoint download. |
+| `source/Carateen` | `src/ar/Carateen` | `carateen` + `spacetoongo`: katalog SP, AES envelope, SP episode/link, VOD dan Pegasus. |
+| `source/Cartoony` | `src/ar/Cartoony` | `cartoony` + `spacetoongo`: gabungan katalog SP/legacy, episode, AES, VOD, Pegasus dan fallback legacy. |
+| `source/ConanAraby` | `src/ar/ConanAraby` | `conanaraby`: katalog/episode, iframe video_url dan sumber player. |
+| `source/DriveM3UProvider` | `src/ar/CleanWatch` | `cleanwatch`: playlist M3U publik, Movie/Series/Live, metadata TMDB opsional dan Dood/myvidplay melalui registry. |
+| `source/Egibest` | `src/ar/EgyBest` | `egibest`: katalog, loadIframe onclick, iframe, registry host dan WebView fallback. |
+| `source/FaselHDX` | `src/ar/FaselHDX` | `faselhdx`: satu sesi Cloudflare, prewarm, retry, AJAX search, episode dan player WebView. |
+| `source/PGMED` | `src/ar/PGMED` | `googledriveextractor/DrivePlaybackResolver`: katalog Drive sumber, Cinemeta, get_video_info/HLS, kualitas muxed, cookie/form global, UUID /uc dan direct fallback. |
+| `source/QFilm` | `src/ar/QFilm` | `qfilm` + `vidmolyextractor`: katalog, server, VidMoly mirror asli, registry dan scan MP4/HLS. |
+| `source/Shahid4u` | `src/ar/Shahid4U` | `shahid4u` + `earnvids`: katalog, server ranking, Cloudflare, WebView dan FastVid/FastVed. |
+| `source/StarDima` | `src/ar/StarDima` | `stardima`: season/episode, Hyperwatching GET/POST, server/iframe dan stream fallback. |
+| `source/Topcima` | `src/ar/TopCima` | `topcima`: Cloudflare, Vidtube, unpacking, WebView-first dan pilihan server. |
 | `source/ExampleProvider` | Tidak diterbitkan | Template `example.com`, pencarian kosong dan UI BlankFragment; tidak menyediakan katalog/stream nyata. Seluruh sumber dan resource dipertahankan untuk contoh. |
 | `source/gradle` | Tidak diimpor | Wrapper/toolchain proyek asal; bukan provider atau library runtime. |
 
@@ -454,44 +454,44 @@ Katalog, pencarian, detail, episode, pagination, pilihan server, subtitle dan pr
 
 | Asal | Modul tujuan | Hasil / alasan |
 | --- | --- | --- |
-| `source/AniChan` | `src/en/ani-chan` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/AniHosts` | `src/en/ani-hosts` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/AniKotoAnime` | `src/en/ani-koto-anime` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/AniLight` | `src/en/ani-light` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/AniPM` | `src/en/ani-pm` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/AniSuge` | `src/en/ani-suge` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/AniWaves` | `src/en/ani-waves` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/Anidap` | `src/en/anidap` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/AnimeInWeb` | `src/id/anime-in-web` | Katalog Indonesia dan alur login/settings asal dipertahankan. Tidak diuji menggunakan akun pribadi. |
-| `source/AnimeTH` | `src/th/anime-th` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/AnimeWorldIndia` | `src/hi/anime-world-india` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/Anv` | `src/en/anv` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/DamiTVProvider` | `src/en/dami-tv` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/EliteStreams` | `src/hi/elite-streams` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/GoTaku` | `src/en/go-taku` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/HDHub4u` | `src/hi/hdhub4u` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/HiCine` | `src/hi/hi-cine` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/JustPlay` | `src/all/just-play` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/Kdesa` | `src/en/kdesa` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/LIVETVProvider` | `src/en/live-tv` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/LiveTGTV + M3U PLAYER` | `src/hi/live-tg-tv` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/Movy` | `src/all/movy` | Digabung dengan Movy yang ada, versi 3 → 4; lane lama tetap ada, Tampa/Orlando + retry seed + judul Jerman ditambahkan. |
-| `source/Multimovies` | `src/all/multimovies` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/Nepu` | `src/en/nepu` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/NetNaija` | `src/all/net-naija` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/NetNaija-box` | `src/all/net-naija-box` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/NineAnime` | `src/en/nine-anime` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/Play4u` | `src/all/play4u` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/RaghavAnime` | `src/en/raghav-anime` | Katalog AniList; resolver gabungan tetap internal, bukan plugin duplikat untuk setiap backend. |
-| `source/RaghavAnimeKitsu` | `src/en/raghav-anime` | Katalog Kitsu kedua di plugin RaghavAnime yang sama; rekomendasi/riwayat memakai namespace Kitsu terpisah; resolver dibagi. |
-| `source/RareAnimesIndia` | `src/hi/rare-animes-india` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/ReAnime` | `src/en/re-anime` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AniChan` | `src/en/AniChan` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AniHosts` | `src/en/AniHosts` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AniKotoAnime` | `src/en/AniKotoAnime` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AniLight` | `src/en/AniLight` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AniPM` | `src/en/AniPM` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AniSuge` | `src/en/AniSuge` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AniWaves` | `src/en/AniWaves` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/Anidap` | `src/en/Anidap` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AnimeInWeb` | `src/id/AnimeInWeb` | Katalog Indonesia dan alur login/settings asal dipertahankan. Tidak diuji menggunakan akun pribadi. |
+| `source/AnimeTH` | `src/th/AnimeTH` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/AnimeWorldIndia` | `src/hi/AnimeWorldIndia` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/Anv` | `src/en/ANV` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/DamiTVProvider` | `src/en/DamiTV` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/EliteStreams` | `src/hi/EliteStreams` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/GoTaku` | `src/en/GoTaku` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/HDHub4u` | `src/hi/HDHub4U` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/HiCine` | `src/hi/HiCine` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/JustPlay` | `src/all/JustPlay` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/Kdesa` | `src/en/Kdesa` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/LIVETVProvider` | `src/en/LiveTV` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/LiveTGTV + M3U PLAYER` | `src/hi/LiveTGTV` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/Movy` | `src/all/Movy` | Digabung dengan Movy yang ada, versi 3 → 4; lane lama tetap ada, Tampa/Orlando + retry seed + judul Jerman ditambahkan. |
+| `source/Multimovies` | `src/all/MultiMovies` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/Nepu` | `src/en/Nepu` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/NetNaija` | `src/all/NetNaija` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/NetNaija-box` | `src/all/NetNaijaBox` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/NineAnime` | `src/en/NineAnime` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/Play4u` | `src/all/Play4U` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/RaghavAnime` | `src/en/RaghavAnime` | Katalog AniList; resolver gabungan tetap internal, bukan plugin duplikat untuk setiap backend. |
+| `source/RaghavAnimeKitsu` | `src/en/RaghavAnime` | Katalog Kitsu kedua di plugin RaghavAnime yang sama; rekomendasi/riwayat memakai namespace Kitsu terpisah; resolver dibagi. |
+| `source/RareAnimesIndia` | `src/hi/RareAnimesIndia` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/ReAnime` | `src/en/ReAnime` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
 | `source/TheMoviesFlix` | `src/en/the-movies-flix` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/Toonix` | `src/hi/toonix` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/TorrentsV1` | `src/all/torrents-v1` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/TwoDHive` | `src/en/two-d-hive` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/VegaMovies` | `src/en/vega-movies` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
-| `source/Xanime` | `src/en/xanime` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/Toonix` | `src/hi/Toonix` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/TorrentsV1` | `src/all/TorrentsV1` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/TwoDHive` | `src/en/TwoDHive` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/VegaMovies` | `src/en/VegaMovies` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
+| `source/Xanime` | `src/en/XAnime` | Dimigrasikan; playback diteruskan ke library, belum diuji pada perangkat. |
 
 ## Struktur dan dependency
 

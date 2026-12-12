@@ -60,7 +60,7 @@ subprojects {
             (System.getenv("GITHUB_REPOSITORY") ?: "HamzahSk/moviro-extension")
                 .let { if (it.startsWith("http")) it else "https://github.com/$it" }
         )
-        authors = listOf("ExtremeBoy")
+        authors = listOf("RockyRec")
     }
 
     android {

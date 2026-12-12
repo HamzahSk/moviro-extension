@@ -1,0 +1,13 @@
+version = 4
+
+cloudstream {
+    language = "en"
+    authors = listOf("RockyRec")
+    status = 3 // Migrated; playback has not yet been verified on a device.
+    tvTypes = listOf(
+        "Live",
+    )
+    iconUrl = "https://www.google.com/s2/favicons?domain=damitv.st&sz=%size%"
+}
+
+dependencies { implementation(project(":lib:damitv")) }

@@ -148,37 +148,36 @@ class DailymotionExtractor(private val client: OkHttpClient = com.moviro.lib.cor
             videoNameGen = { "$prefix$it" },
         ) }.getOrElse { listOf(StreamResult(videoUrl = masterUrl, videoTitle = "${prefix}Auto", headers = masterHeaders, subtitleTracks = subtitleList)) }
 
-        // Newer uploads are fMP4 HLS with audio in separate `#EXT-X-MEDIA:TYPE=AUDIO` renditions.
-        // Serve each video/audio pair as DASH, keeping the default audio first and all renditions selectable.
+        val firstVideo = videos.firstOrNull() ?: return videos
+        val autoVideo = StreamResult(
+            videoTitle = "${prefix}Auto",
+            videoUrl = masterUrl,
+            headers = masterHeaders,
+            subtitleTracks = videos.flatMap { it.subtitleTracks }.distinctBy { it.url },
+        )
+
         if (parsed.isFmp4) {
-            return videos.flatMap { video ->
-                // Without a separate audio rendition, keep HLS so any embedded audio is preserved.
+            val dashVideos = videos.flatMap { video ->
                 if (video.audioTracks.isEmpty()) return@flatMap listOf(video)
 
                 val audios = video.audioTracks
                 audios.map { audio ->
-                    val dashUrl = HlsDashServer.register(client, masterHeaders, video.videoUrl, audio.url)
+                    val dashUrl = HlsDashServer.register(client, masterHeaders, video.videoUrl, audio.url, masterUrl)
                     StreamResult(
                         videoUrl = dashUrl,
                         videoTitle = video.videoTitle + if (audios.size > 1) " - ${audio.lang}" else "",
                         headers = masterHeaders,
                         subtitleTracks = video.subtitleTracks,
+                        resolution = video.resolution,
+                        bitrate = video.bitrate,
                     )
                 }
             }
+            return if (videos.any { it.audioTracks.isNotEmpty() }) listOf(autoVideo) + dashVideos else dashVideos
         }
 
-        // Otherwise offer the master playlist first so the player resolves any audio group itself
-        // instead of relying on external audio tracks.
-        val firstVideo = videos.firstOrNull() ?: return videos
         if (firstVideo.audioTracks.isEmpty()) return videos
 
-        val autoVideo = StreamResult(
-            videoTitle = "${prefix}Auto",
-            videoUrl = masterUrl,
-            headers = masterHeaders,
-            subtitleTracks = firstVideo.subtitleTracks,
-        )
         return listOf(autoVideo) + videos
     }
 }

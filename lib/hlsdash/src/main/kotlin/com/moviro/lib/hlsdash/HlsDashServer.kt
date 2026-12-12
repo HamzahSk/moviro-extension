@@ -1,6 +1,7 @@
 package com.moviro.lib.hlsdash
 
 import com.moviro.lib.core.getRequest
+import com.moviro.lib.playlistutils.parseHlsMasterPlaylist
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -37,7 +38,9 @@ object HlsDashServer {
      * @param videoUrl fMP4 HLS media playlist of the video
      * @param audioUrl fMP4 HLS media playlist of a separate audio rendition, if any
      */
-    fun register(client: OkHttpClient, headers: Headers, videoUrl: String, audioUrl: String?): String = DashServer.register(client, headers, videoUrl, audioUrl)
+    fun register(client: OkHttpClient, headers: Headers, videoUrl: String, audioUrl: String?, masterUrl: String? = null): String = DashServer.register(client, headers, videoUrl, audioUrl, masterUrl)
+
+    internal fun stop() = DashServer.stop()
 }
 
 private object DashServer : NanoHTTPD("127.0.0.1", 0) {
@@ -48,10 +51,13 @@ private object DashServer : NanoHTTPD("127.0.0.1", 0) {
     private const val PREFETCH_THREADS = 4
     private const val MAX_CACHED_SEGMENTS = 10
 
-    private class Stream(val client: OkHttpClient, val headers: Headers, val videoUrl: String, val audioUrl: String?) {
+    private class Stream(val client: OkHttpClient, val headers: Headers, val videoUrl: String, val audioUrl: String?, val masterUrl: String?) {
         @Volatile
         var playlists: Map<String, Playlist> = emptyMap()
+        var formats: Map<String, TrackFormat> = emptyMap()
     }
+
+    private class TrackFormat(val codec: String?, val width: Int? = null, val height: Int? = null)
 
     /** Inclusive byte range. */
     private class ByteRange(val first: Long, val last: Long)
@@ -77,11 +83,11 @@ private object DashServer : NanoHTTPD("127.0.0.1", 0) {
     private val prefetcher = Executors.newFixedThreadPool(PREFETCH_THREADS) { Thread(it, "HlsDashServer").apply { isDaemon = true } }
 
     @Synchronized
-    fun register(client: OkHttpClient, headers: Headers, videoUrl: String, audioUrl: String?): String {
+    fun register(client: OkHttpClient, headers: Headers, videoUrl: String, audioUrl: String?, masterUrl: String?): String {
         if (!isAlive) start()
-        val id = UUID.nameUUIDFromBytes("$videoUrl|$audioUrl".toByteArray()).toString()
+        val id = UUID.nameUUIDFromBytes("$videoUrl|$audioUrl|$masterUrl".toByteArray()).toString()
         // Keep an existing stream so a re-registration can't drop the playlists of a playing video.
-        streams.getOrPut(id) { Stream(client, headers, videoUrl, audioUrl) }
+        streams.getOrPut(id) { Stream(client, headers, videoUrl, audioUrl, masterUrl) }
         return "http://127.0.0.1:$listeningPort/$id.mpd"
     }
 
@@ -107,8 +113,8 @@ private object DashServer : NanoHTTPD("127.0.0.1", 0) {
         val mpd = buildString {
             append("""<?xml version="1.0" encoding="UTF-8"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" """)
             append("""profiles="urn:mpeg:dash:profile:full:2011" minBufferTime="PT2S" mediaPresentationDuration="PT${video.totalMs / 1000.0}S"><Period>""")
-            appendAdaptationSet(VIDEO, video, baseUrl)
-            playlists[AUDIO]?.let { appendAdaptationSet(AUDIO, it, baseUrl) }
+            appendAdaptationSet(VIDEO, video, baseUrl, stream.formats[VIDEO])
+            playlists[AUDIO]?.let { appendAdaptationSet(AUDIO, it, baseUrl, stream.formats[AUDIO]) }
             append("</Period></MPD>")
         }
         // Served with range support so the player sees a seekable input and can start at a resume position.
@@ -198,9 +204,31 @@ private object DashServer : NanoHTTPD("127.0.0.1", 0) {
     private fun notFound() = newFixedLengthResponse(Status.NOT_FOUND, MIME_PLAINTEXT, "Not Found")
 
     private fun Stream.loadPlaylists(): Map<String, Playlist> = buildMap {
+        formats = loadFormats()
         put(VIDEO, fetch(videoUrl))
         audioUrl?.let { put(AUDIO, fetch(it)) }
     }.also { playlists = it }
+
+    private fun Stream.loadFormats(): Map<String, TrackFormat> {
+        val url = masterUrl ?: return emptyMap()
+        val variants = client.newCall(getRequest(url, headers)).execute().use { response ->
+            check(response.isSuccessful) { "HLS master request failed: HTTP ${response.code}" }
+            parseHlsMasterPlaylist(response.request.url.toString(), response.body.string())
+        }
+        val variant = variants?.firstOrNull { it.url == videoUrl }
+            ?: error("Video rendition is missing from the HLS master playlist")
+        val codecs = variant.attributes["CODECS"].orEmpty().split(',').map(String::trim)
+            .filter { it.matches(CODEC_REGEX) }
+        val videoCodec = codecs.firstOrNull { it.substringBefore('.') in VIDEO_CODECS }
+            ?: error("HLS master playlist has no supported video codec")
+        val audioCodec = codecs.firstOrNull { it.substringBefore('.') in AUDIO_CODECS }
+        check(audioUrl == null || audioCodec != null) { "HLS master playlist has no supported audio codec" }
+        val dimensions = variant.attributes["RESOLUTION"].orEmpty().lowercase().split('x')
+        return buildMap {
+            put(VIDEO, TrackFormat(videoCodec, dimensions.getOrNull(0)?.toIntOrNull(), dimensions.getOrNull(1)?.toIntOrNull()))
+            if (audioUrl != null) put(AUDIO, TrackFormat(audioCodec))
+        }
+    }
 
     private fun Stream.fetch(url: String): Playlist {
         val playlistUrl = url.toHttpUrl()
@@ -267,13 +295,17 @@ private object DashServer : NanoHTTPD("127.0.0.1", 0) {
     // FFmpeg maps a seek to segment `position / duration`, which is exact for fixed-length segments
     // (the shorter final one doesn't matter). Only when durations really vary is a SegmentTimeline
     // emitted so that each segment's start time stays accurate.
-    private fun StringBuilder.appendAdaptationSet(type: String, playlist: Playlist, baseUrl: String) {
+    private fun StringBuilder.appendAdaptationSet(type: String, playlist: Playlist, baseUrl: String, format: TrackFormat?) {
         val segments = playlist.segments
         val body = segments.dropLast(1).map { it.durationMs }
         val fixedLength = body.isEmpty() ||
             (body.max() - body.min() <= 1 && segments.last().durationMs <= body.max() + 1)
 
-        append("""<AdaptationSet mimeType="$type/mp4"><Representation id="$type">""")
+        append("""<AdaptationSet contentType="$type" mimeType="$type/mp4"><Representation id="$type"""")
+        format?.codec?.let { append(""" codecs="$it"""") }
+        format?.width?.let { append(""" width="$it"""") }
+        format?.height?.let { append(""" height="$it"""") }
+        append(">")
         if (fixedLength) {
             // The final segment may be shorter; including it shifts every seek toward a later segment.
             val duration = if (body.isEmpty()) segments.first().durationMs else body.average().roundToLong()
@@ -310,4 +342,7 @@ private object DashServer : NanoHTTPD("127.0.0.1", 0) {
     private val MAP_URI_REGEX = Regex("""URI="([^"]+)"""")
     private val MAP_RANGE_REGEX = Regex("""BYTERANGE="([^"]+)"""")
     private val RANGE_REGEX = Regex("""bytes=(\d*)-(\d*)""")
+    private val CODEC_REGEX = Regex("[A-Za-z0-9.-]+")
+    private val VIDEO_CODECS = setOf("avc1", "avc3", "hvc1", "hev1", "dvh1", "dvhe", "av01", "vp09", "vp9")
+    private val AUDIO_CODECS = setOf("mp4a", "opus", "vorbis", "ac-3", "ec-3", "flac", "alac")
 }

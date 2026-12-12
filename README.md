@@ -7,7 +7,7 @@
     </picture>
   </a>
 
-  <h3 align="center">Moviro Extension</h3>
+  <h3 align="center">moviro</h3>
 
   <p align="center">
     CloudStream 3 Extensions untuk Situs Streaming Indonesia & Multibahasa
@@ -26,7 +26,7 @@
 
 ## Tentang
 
-**Moviro Extension** adalah kumpulan plugin [CloudStream 3](https://github.com/recloudstream/cloudstream) untuk aplikasi **Moviro** dan situs streaming populer. Plugin ini memungkinkan kamu menonton anime, film, dan drama langsung dari aplikasi Moviro (yang berbasis CloudStream) di Android. Repo ini juga tetap 100% kompatibel dengan ekosistem CloudStream 3.
+**moviro** adalah kumpulan plugin [CloudStream 3](https://github.com/recloudstream/cloudstream) untuk aplikasi **Moviro** dan situs streaming populer. Plugin ini memungkinkan kamu menonton anime, film, dan drama langsung dari aplikasi Moviro (yang berbasis CloudStream) di Android. Repo ini juga tetap 100% kompatibel dengan ekosistem CloudStream 3.
 
 ### Fitur
 
@@ -123,38 +123,38 @@ cd moviro-extension
 ./gradlew make makePluginsJson
 
 # Build satu plugin (path modul = :<lang>:<ekstension>)
-./gradlew :id:anime-indo:make
+./gradlew :id:AnimeIndo:make
 ```
 
 File `.cs3` akan dihasilkan di folder `build/` masing-masing plugin, mis.
-`src/id/anime-indo/build/anime-indo.cs3`.
+`src/id/AnimeIndo/build/AnimeIndo.cs3`.
 
 ### Struktur Project
 
 ```
 src/
 ├── id/                         # plugin berbahasa Indonesia
-│   ├── anichin/
+│   ├── Anichin/
 │   │   ├── build.gradle.kts    # metadata cloudstream (language, tvTypes, iconUrl)
 │   │   └── src/main/kotlin/com/moviro/
 │   │       ├── Anichin.kt
 │   │       └── AnichinPlugin.kt
-│   ├── anime-indo/
+│   ├── AnimeIndo/
 │   └── ...
 ├── en/                         # plugin berbahasa Inggris
-│   ├── arrow-tv/
-│   └── hanime/
+│   ├── ArrowTV/
+│   └── Hanime/
 └── all/                        # plugin multi-bahasa
-    ├── bilibili-tv/
-    └── movy/
+    ├── BilibiliTV/
+    └── Movy/
 ```
 
 Aturan penamaan folder:
 
 - `src/<lang>/<ekstension>` — `<lang>` mengikuti `language` di `build.gradle.kts`
-  (`id`, `en`, atau `all`), `<ekstension>` adalah nama situs yang dinormalisasi:
-  huruf kecil dan kata dipisah tanda `-` (contoh `anime-indo`, `pusat-film`,
-  `arrow-tv`, `ca3d`, `lk21`).
+  (`id`, `en`, `all`, dan bahasa lainnya), `<ekstension>` memakai kapitalisasi
+  nama situs tanpa tanda hubung (contoh `AnimeIndo`, `PusatFilm`,
+  `ArrowTV`, `CA3D`, `LK21`, `MovieBox`).
 - Paket Kotlin selalu `com.moviro` (sesuai `namespace` global di `build.gradle.kts`),
   class provider `MainAPI` bernaung di paket tersebut.
 - Folder baru otomatis terdaftar sebagai modul Gradle lewat `settings.gradle.kts`,
@@ -174,7 +174,7 @@ Kontribusi sangat diterima. Berikut cara berkontribusi:
 
 ### Menambah Plugin Baru
 
-1. Buat folder `src/<lang>/<nama>` (misal `src/id/situs-baru`)
+1. Buat folder `src/<lang>/<nama>` (misal `src/id/SitusBaru`)
 2. Buat `build.gradle.kts` dengan konfigurasi plugin
 3. Buat class provider yang extends `MainAPI()` (paket `com.moviro`)
 4. Buat class plugin yang extends `Plugin()`

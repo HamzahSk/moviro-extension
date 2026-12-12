@@ -2,11 +2,11 @@ rootProject.name = "moviro-extension"
 
 // Struktur project:
 //   src/<lang>/<ekstension>/build.gradle.kts
-//   contoh: src/id/anichin, src/en/arrow-tv, src/all/movie-box
+//   contoh: src/id/Anichin, src/en/ArrowTV, src/id/MovieBox
 //
 // <lang>       : kode bahasa CloudStream ("id", "en", "all", ...)
-// <ekstension> : satu situs/provider, nama folder dinormalisasi
-//                (lowercase, kata dipisah "-")
+// <ekstension> : satu situs/provider, nama folder mengikuti kapitalisasi situs
+//                (contoh MovieBox, LK21, AnimeIndo)
 //
 // Setiap folder yang punya build.gradle.kts otomatis terdaftar sebagai modul
 // Gradle dengan path ":<lang>:<ekstension>", jadi menambah provider baru cukup

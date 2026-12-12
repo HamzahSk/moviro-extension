@@ -1,8 +1,8 @@
-version = 2
+version = 4
 
 cloudstream {
     description = "البحث لا يعمل حاليا مشكلة من الموقع"
-    authors = listOf("ExtremeBoy")
+    authors = listOf("RockyRec")
     language = "ar"
 
     status = 3

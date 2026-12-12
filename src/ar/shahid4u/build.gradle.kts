@@ -1,8 +1,8 @@
-version = 3
+version = 5
 
 cloudstream {
     description = ""
-    authors = listOf("ExtremeBoy")
+    authors = listOf("RockyRec")
     language = "ar"
 
     status = 3
