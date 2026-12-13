@@ -755,6 +755,26 @@ function extractAttribute(html, name) {
 }
 
 /**
+ * Conservative preview classification, matching XhamsterParser. Only call for
+ * explicit preview fields. The suffix is a fallback while live media inspection
+ * is blocked by the regional age wall; it is not proof of media availability.
+ * Never pass full playback sources here.
+ */
+function previewVideoUrl(value) {
+   if (typeof value !== 'string') return null;
+   const raw = decodeEntities(value).trim();
+   if (!raw || /[\s\\]/.test(raw)) return null;
+   try {
+      const url = new URL(raw, SITE_URL);
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null;
+      if (!/\.(webm|mp4)$/i.test(url.pathname)) return null;
+      return url.href;
+   } catch {
+      return null;
+   }
+}
+
+/**
  * Ubah satu blok kartu menjadi objek video ringkas.
  * @param {string} block
  */
@@ -803,7 +823,7 @@ function parseCard(block) {
       duration: durationText,
       duration_seconds: parseDuration(durationText),
       thumbnail: absoluteUrl(thumbnail),
-      preview: absoluteUrl(preview),
+      preview: previewVideoUrl(preview),
       views: parseCount(viewsText),
       views_text: viewsText,
       uploader,
@@ -901,7 +921,9 @@ function mapThumbItem(item) {
       duration: formatDuration(Number(item.duration)),
       duration_seconds: Number.isFinite(Number(item.duration)) ? Number(item.duration) : null,
       thumbnail: absoluteUrl(item.imageURL || item.thumbURL),
-      preview: absoluteUrl(item.previewThumbURL),
+      // previewThumbURL is often a WebP sprite; trailerURL is the video
+      // candidate in the captured thumbnail props. Keep thumbnail separate.
+      preview: previewVideoUrl(item.trailerURL) ?? previewVideoUrl(item.previewThumbURL),
       views: Number.isFinite(Number(item.views)) ? Number(item.views) : null,
       views_text: null,
       uploader: null,

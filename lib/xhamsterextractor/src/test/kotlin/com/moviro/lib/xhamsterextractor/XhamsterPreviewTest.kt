@@ -9,6 +9,27 @@ class XhamsterPreviewTest {
         .getResource("fixtures/$name")!!.readText()
 
     @Test
+    fun sharedThumbnailPropsKeepPreviewAcrossHomeSearchAndRecommendations() {
+        // Sanitized shape from the existing captures, not a live-media fixture.
+        val cards = ObjectMapper().readTree(fixture("xhamster_preview_cards.json"))
+        val home = XhamsterParser.parseListing(
+            "<script>window.initials={\"layoutPage\":{\"videoListProps\":{\"videoThumbProps\":$cards}}};</script>")
+        val search = XhamsterParser.parseListing(
+            "<script>window.initials={\"searchResult\":{\"videoThumbProps\":$cards}};</script>")
+        val detail = ObjectMapper().readTree(
+            """{"relatedVideosComponent":{"videoTabInitialData":{"videoListProps":{"videoThumbProps":$cards}}}}""")
+        val recommendations = XhamsterParser.parseRelated(detail)
+        assertEquals(home.items, search.items)
+        assertEquals(home.items, recommendations)
+        assertEquals(recommendations, XhamsterParser.parseThumbList(cards)) // API path
+        assertEquals(listOf("https://media.example/preview.webm?fixture=a%2Fb%2Bc",
+            null, null, "https://xhamster.com/preview/fixture.mp4?fixture=%2F", null),
+            home.items.map { it.videoPreview })
+        assertEquals("https://images.example/one.webp", home.items.first().thumbnail)
+        assertEquals("https://xhamster.com/videos/fixture-one", home.items.first().url)
+    }
+
+    @Test
     fun listingAndSearchMergeHtmlPreviewWithoutReplacingJsonMetadata() {
         val listing = XhamsterParser.parseListing(fixture("xhamster_previews.html"),
             "https://xhamster.com/search/fixture")

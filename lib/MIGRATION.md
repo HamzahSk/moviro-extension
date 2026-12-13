@@ -444,3 +444,23 @@ therefore remains blocked at that external API boundary. See
 [the contract, inventory and verification limits](../docs/catalogue-metadata.md).
 Offline regression tests cover preview variants and real session page/query/mode
 requests. Pagination now requires explicit source evidence rather than card count.
+
+## Xhamster preview recheck (2026-12-13)
+
+Audited the active snapshot `d461c7b`, Kotlin parser/model/session, provider and
+all dependency call sites before editing. No extractor implementation was
+replaced. The standalone toolkit's `mapThumbItem` incorrectly exposed image
+`previewThumbURL` as `preview`; it now prioritizes the captured `trailerURL`
+video candidate and applies the same conservative MP4/WebM URL check as Kotlin.
+HTML `data-previewvideo` uses that check too. Image thumbnails, detail URLs,
+full playback, mode/cookies and pagination retain their separate contracts.
+
+Chromium inspection of home, search and recommendation detail pages reached a
+regional age-verification wall (HTTP 200), without cards or video responses.
+Actual preview bytes, headers and extensionless formats remain unverified;
+existing captures are not proof of live media availability. Do not remove
+compatibility fallbacks or infer absence of previews from this result.
+See `docs/catalogue-metadata.md` for observations and the still-missing upstream
+SearchResponse/builder/DTO/UI contract. Shared sanitized fixtures cover all
+three parser routes and toolkit recommendations. Only toolkit/tests/docs change;
+no provider runtime artifact or version changes in this recheck.

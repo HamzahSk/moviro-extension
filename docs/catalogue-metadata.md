@@ -1,5 +1,72 @@
 # Catalogue video preview and search pagination audit
 
+## Recheck on 2026-12-13
+
+The root toolkit had two different meanings for `preview`: `parseCard` read
+`data-previewvideo`, while `mapThumbItem` returned `previewThumbURL` unchanged.
+The latter includes WebP images in the checked-in captures. The toolkit now
+matches the Kotlin parser's conservative policy: use `trailerURL` first, then
+legacy video-shaped `previewThumbURL`, otherwise null. HTML preview candidates
+use the same check. `preview_thumbnail` remains an image and full playback is
+unchanged. This fixes a classification inconsistency; it does **not** establish
+that these URLs are currently reachable videos.
+
+Chromium was available at `/usr/bin/chromium` and was driven with Playwright
+(headless, no personal login). Inspected DOM, `window.initials`, video elements
+and browser Network responses after navigation, a six-second settling interval
+and scrolling on each public page:
+
+| Requested page | Response | DOM / Network result |
+| --- | --- | --- |
+| `https://xhamster.com/` | 200 | Regional age wall, zero cards / preview attributes / video elements |
+| `https://xhamster.com/search/test` | 200 | Same age wall, zero cards / preview attributes / video elements |
+| `https://xhamster.com/videos/xhNZ6AL` (recommendations) | 200 | Same age wall, zero cards / preview attributes / video elements |
+
+Network loaded `age-verification-wall` CSS/JS and no `video/*` responses.
+The page referenced Virginia age-verification requirements. `window.initials`
+was present, but no accessible catalogue cards were rendered. Hovering up to
+three cards per page was prepared, but none existed to hover. Therefore no
+preview media request/response, required referer/header, codec, or extensionless
+preview could be verified. This is an access limitation, **not evidence that
+the site lacks previews**. No wall bypass or private login was attempted.
+Existing captured fields establish candidate provenance only; the new shared
+fixture uses reserved `.example` hosts and synthetic query values, not active
+CDN signatures. Media format/availability and header requirements remain
+unverified. Keep the MP4/WebM suffix fallback until actual protocol evidence is
+available; no per-card production requests were added.
+
+Re-inspected the actually resolved CloudStream JAR with `javap` (SHA-256
+`935f2f554bc4337a63e88e2d75c180e6cdb46a43bf5f060064b623fcccb24255`).
+`SearchResponse` still has no `videoPreview` and `MovieSearchResponse` is final.
+Home (`listing.items`), paged search (`listing.items`) and recommendations
+(`related`) all call `XhamsterListingItem.toSearchResponse()`, which can copy
+poster/detail metadata but cannot carry the parsed preview. This repo contains
+no app model/DTO/UI implementation to change. The exact required upstream
+contract and consumer changes are below; delivery to app cards remains
+unimplemented and must not be claimed from parser tests.
+
+The active history available here contains only snapshot `d461c7b` for these
+files. Reviewed parser, model, session, provider registration, dependencies and
+tests against that snapshot. The only consumer is Xhamster. Runtime Kotlin and
+provider artifacts are unchanged, so no provider version bump is needed for
+this toolkit/test/documentation correction. Existing pagination, mode/cookies,
+JSON-first metadata merging, related API fallback and playback paths are retained.
+
+Recheck validation:
+
+- `node --test tests/xhamster-preview.test.mjs`: 2 tests passed; HTML home/search,
+  detail recommendations and related API mappings, image/missing/invalid values,
+  URL query preservation and distinct poster/detail fields.
+- `./gradlew --no-daemon :lib:xhamsterextractor:testDebugUnitTest`: passed,
+  36 tests, zero failures/errors.
+- `./gradlew --no-daemon make makePluginsJson`: passed in 4m 1s;
+  130 root CS3 files, plugins.json array with 130 entries matching all active
+  provider module names.
+- `git diff --check`: passed.
+- Shared sanitized fixture also exercises Kotlin home/search initials,
+  recommendations and related API parser parity. This is parser coverage, not
+  application card transport or live-media verification.
+
 ## Actual API boundary
 
 The dependency is `com.lagradost:cloudstream3:pre-release`, supplied by
@@ -37,13 +104,13 @@ are required. Parser tests here do **not** demonstrate consumer integration.
 
 Reviewed the initial Git snapshot (`1486888`), active parser/session/provider,
 all xhamsterextractor dependency declarations and existing tests against the
-root toolkit (left unchanged):
+root toolkit (the recheck above updates its preview mapping):
 
 | Source | Toolkit mapping | Active handling |
 | --- | --- | --- |
 | HTML parseCard data-previewvideo | preview | Valid HTTP(S) WebM/MP4 -> internal item.videoPreview |
-| mapThumbItem previewThumbURL | preview | Usually WebP/JPEG image; rejected unless explicitly a video URL |
-| Related thumbnail trailerURL | detail animation_preview / omitted by mapThumbItem | Fixture proves WebM preview; accepted for related cards |
+| mapThumbItem trailerURL / previewThumbURL | video candidate or null | Usually WebP/JPEG previewThumbURL; conservative video suffix fallback |
+| Related thumbnail trailerURL | detail animation_preview / omitted by mapThumbItem | Fixture declares WebM candidate; accepted for related cards |
 | Detail preview_thumbnail | previewThumbURL | Image, never promoted to video |
 | Detail animation_preview | trailerURL | WebM trailer, never emitted as full playback |
 

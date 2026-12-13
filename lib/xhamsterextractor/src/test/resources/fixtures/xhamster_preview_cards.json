@@ -1,0 +1,7 @@
+[
+  {"id":101,"pageURL":"/videos/fixture-one","title":"Trailer card","imageURL":"https://images.example/one.webp","previewThumbURL":"https://images.example/sprite.webp","trailerURL":"//media.example/preview.webm?fixture=a%2Fb%2Bc","duration":300},
+  {"id":102,"pageURL":"/videos/fixture-two","title":"Image only","previewThumbURL":"https://images.example/sprite.webp"},
+  {"id":103,"pageURL":"/videos/fixture-three","title":"Missing preview"},
+  {"id":104,"pageURL":"/videos/fixture-four","title":"Legacy preview","previewThumbURL":"/preview/fixture.mp4?fixture=%2F"},
+  {"id":105,"pageURL":"/videos/fixture-five","title":"Invalid trailer","trailerURL":"javascript:bad.webm","previewThumbURL":"/sprite.jpg"}
+]

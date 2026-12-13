@@ -1,17 +1,15 @@
 Codex recovery result: success
 Attempts used: 1/5
 Resume turns: 0
-Session ID: 01a26ca3-82c3-7be3-b5c1-1bb0b092862f
+Session ID: 01a26cbc-b3b8-7740-a666-b6ad3f09443f
 Last status: completed
 
 Final Codex response:
-Implementasi yang kompatibel sudah selesai, dengan batas integrasi API berikut:
+Task di `prompt.md` sudah ditindaklanjuti.
 
-- Xhamster versi 3 memakai pagination resmi `search(query, page)` → `items` dan `hasNext`. Pemanggil lama tetap mendapat halaman pertama. AniPM dipakai sebagai referensi indikator pagination sumber.
-- Parser beranda, pencarian, dan rekomendasi mengekstrak preview video valid ke `videoPreview: String?`; gambar/sprite dan URL rusak menghasilkan null.
-- **Preview belum diteruskan ke aplikasi:** API `SearchResponse` saat ini tidak menyediakan `videoPreview` atau metadata tambahan.
-- Audit 130 modul didokumentasikan. Item Xhamster tanpa video tetap null; dukungan situs provider lain belum terverifikasi.
+- Toolkit kini mengutamakan `trailerURL` sebagai kandidat preview dan menyaring gambar dari `previewThumbURL`. Thumbnail dan playback tetap terpisah.
+- Fixture dan regression test mencakup beranda, pencarian, serta rekomendasi.
+- Chromium mencapai halaman verifikasi usia pada ketiga jalur, sehingga media preview aktual belum bisa diverifikasi.
+- API terpasang tidak memiliki `SearchResponse.videoPreview`; pengiriman ke kartu aplikasi masih memerlukan perubahan API/model/DTO/UI. Rinciannya ada di [dokumentasi audit](docs/catalogue-metadata.md).
 
-Verifikasi: **35 test lulus**, build penuh berhasil, **130 `.cs3`** dihasilkan, `plugins.json` valid dan hanya berisi provider, serta `git diff --check` bersih. Media preview live dan UI belum terverifikasi.
-
-Kontrak API/aplikasi yang diperlukan dan rincian audit tersedia di [dokumentasi](/home/runner/work/moviro-extension/moviro-extension/docs/catalogue-metadata.md).
+Verifikasi lulus: 2 test JavaScript, 36 test Kotlin, build penuh `make makePluginsJson`, dan `git diff --check`. Build menghasilkan 130 `.cs3` serta metadata 130 provider.
