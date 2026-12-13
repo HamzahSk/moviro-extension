@@ -113,6 +113,34 @@ class XhamsterSessionTest {
     }
 
     @Test
+    fun searchRequestsDistinctPagesAndPreservesQueryModePreviewAndErrors() = runBlocking {
+        val recorder = Recorder()
+        val http = client(recorder) { request ->
+            val page = request.url.queryParameter("page")?.toInt() ?: 1
+            if (page == 5) respond(request, "failure", code = 503)
+            else respond(request, fixture(if (page == 4) "xhamster_search_empty.html" else "xhamster_search_$page.html"))
+        }
+        val session = XhamsterSession(http, XhamsterMode.GAY, null, now = { now })
+        val pages = (1..4).map { session.search("two words & more", it, XhamsterMode.GAY) }
+        assertEquals(listOf(1, 2, 3, 4), pages.map { it.page })
+        assertEquals(listOf(true, true, false, false), pages.map { it.hasNext })
+        assertEquals(listOf("1", "2", "3"), pages.take(3).map { it.items.single().eid })
+        assertTrue(pages[3].items.isEmpty())
+        pages.take(3).forEachIndexed { index, result ->
+            assertEquals("https://xhamster.com/preview/${index + 1}.webm?sig=a%2Fb%2Bc&expires=123",
+                result.items.single().videoPreview)
+        }
+        assertNull(recorder.requests[0].url.queryParameter("page"))
+        assertEquals("2", recorder.requests[1].url.queryParameter("page"))
+        recorder.requests.forEach { request ->
+            assertEquals("/gay/search/two%20words%20%26%20more", request.url.encodedPath)
+            assertTrue(request.header("Cookie").orEmpty().contains("x_content_preference_index=gay"))
+        }
+        val failure = runCatching { session.search("two words & more", 5, XhamsterMode.GAY) }.exceptionOrNull()
+        assertTrue("HTTP error must propagate rather than return a last page", failure is IOException)
+    }
+
+    @Test
     fun siteSetCookieIsKeptButCannotUndoTheRequestedMode() = runBlocking {
         val recorder = Recorder()
         val http = client(recorder) { request ->

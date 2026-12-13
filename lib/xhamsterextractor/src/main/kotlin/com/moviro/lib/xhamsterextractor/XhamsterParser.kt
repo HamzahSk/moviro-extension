@@ -3,6 +3,7 @@ package com.moviro.lib.xhamsterextractor
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.jsoup.Jsoup
 
 /**
  * Offline parser for xhamster.com pages.
@@ -101,17 +102,32 @@ object XhamsterParser {
         }
         for (chunk in chunks) {
             for (item in parseCards(chunk, baseUrl)) {
-                items.putIfAbsent(item.eid, item)
+                val existing = items[item.eid]
+                if (existing == null) items[item.eid] = item
+                else if (existing.videoPreview == null && item.videoPreview != null) {
+                    items[item.eid] = existing.copy(videoPreview = item.videoPreview)
+                }
             }
         }
 
-        val page = initials?.let(::declaredPage) ?: 1
-        val next = initials?.let(::declaredNextPage)
+        val document = Jsoup.parse(text, baseUrl)
+        val page = initials?.let(::declaredPage)
+            ?: document.selectFirst("a.xh-paginator-button.active[data-page]")?.attr("data-page")?.toIntOrNull()
+            ?: baseUrl.toHttpUrlOrNull()?.queryParameter("page")?.toIntOrNull() ?: 1
+        val declaredPagination = initials?.path("pagination")?.isObject == true ||
+            initials?.path("layoutPage")?.path("paginationProps")?.isObject == true
+        val rawNext = if (declaredPagination) initials?.let(::declaredNextPage)
+            else document.selectFirst("a[data-page=next][href], a[rel=next][href]")
+                ?.takeUnless { it.hasClass("disabled") || it.attr("aria-disabled") == "true" ||
+                    it.parents().any { parent -> parent.hasClass("xh-paginator-hidden") } }
+                ?.attr("href")
+        val next = rawNext?.takeIf { it.isNotBlank() }
+            ?.let { baseUrl.toHttpUrlOrNull()?.resolve(decodeEntities(it))?.toString() }
+            ?.takeIf { XhamsterUrls.isSiteUrl(it) && it != baseUrl }
         return XhamsterListing(
             items = items.values.toList(),
             page = page,
-            // An explicit next page wins; otherwise a full page usually has a successor.
-            hasNext = next != null || items.size >= 40,
+            hasNext = next != null,
             nextPageUrl = next,
         )
     }
@@ -146,6 +162,7 @@ object XhamsterParser {
                 url = url,
                 title = title,
                 thumbnail = thumbnail?.let(::decodeEntities)?.takeIf { it.isNotBlank() },
+                videoPreview = previewVideoUrl(extractAttribute(block, PREVIEW), baseUrl),
                 durationSeconds = parseDuration(durationText),
                 views = parseCount(viewsText),
                 uploader = uploader,
@@ -154,10 +171,22 @@ object XhamsterParser {
         return result
     }
 
+    /** Only explicit preview fields call this; never derive a preview from playback URLs. */
+    internal fun previewVideoUrl(value: String?, baseUrl: String = XhamsterUrls.SITE): String? {
+        val raw = value?.let(::decodeEntities)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (raw.any { it.isWhitespace() || it == '\\' }) return null
+        val url = baseUrl.toHttpUrlOrNull()?.resolve(raw) ?: return null
+        if (url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+        if (!Regex("""(?i)\.(webm|mp4)$""").containsMatchIn(url.encodedPath)) return null
+        return url.toString()
+    }
+
     private fun declaredPage(initials: JsonNode): Int? {
         initials.path("layoutPage").path("pageNum").takeIf { it.isNumber }?.asInt()?.let { return it }
         initials.path("page").takeIf { it.isNumber }?.asInt()?.let { return it }
         return initials.path("pagination").path("active").takeIf { it.isNumber }?.asInt()
+            ?: initials.path("layoutPage").path("paginationProps").path("currentPageNumber")
+                .takeIf { it.isNumber }?.asInt()
     }
 
     private fun declaredNextPage(initials: JsonNode): String? {
@@ -165,7 +194,7 @@ object XhamsterParser {
         if (pagination.isObject) {
             val next = pagination.path("next").takeIf { it.isNumber }?.asInt()
             val template = pagination.path("pageLinkTemplate").asText("")
-            if (next != null && template.contains("{#}")) return template.replace("{#}", next.toString())
+            if (next != null && next > (declaredPage(initials) ?: 1) && template.contains("{#}")) return template.replace("{#}", next.toString())
         }
         // Category/home pages: paginationProps carries the template and the last page.
         val props = initials.path("layoutPage").path("paginationProps")
@@ -336,6 +365,9 @@ object XhamsterParser {
                     item.path("imageURL").asText(""),
                     item.path("thumbURL").asText(""),
                 )?.let { absoluteUrl(it, XhamsterUrls.SITE) },
+                // previewThumbURL is commonly a WebP image, not a video.
+                videoPreview = previewVideoUrl(item.path("trailerURL").asText(""))
+                    ?: previewVideoUrl(item.path("previewThumbURL").asText("")),
                 durationSeconds = duration,
                 views = item.path("views").takeIf { it.isNumber }?.asLong(),
                 uploader = uploader,
@@ -562,7 +594,7 @@ object XhamsterParser {
         return when {
             text.startsWith("//") -> "https:$text"
             text.startsWith("http://", true) || text.startsWith("https://", true) -> text
-            text.startsWith("/") -> base.trimEnd('/') + text
+            text.startsWith("/") -> base.toHttpUrlOrNull()?.resolve(text)?.toString()
             else -> null
         }
     }

@@ -426,3 +426,21 @@ Variasi yang belum dapat diverifikasi: varian MP4 (`videoModel.sources`) dan
 jalur `/api/front/player/video-list/<id>` untuk rekomendasi. Keduanya dipertahankan
 sebagai jalur opsional dengan fallback (rekomendasi dari `relatedVideosComponent`,
 atau kosong) dan tidak diklaim berfungsi hanya karena kode tersedia.
+
+## Xhamster catalogue metadata and search pagination (2026-12-12)
+
+Compared the active parser/session/provider, initial Git snapshot and root
+`xhamster-toolkit.js` without replacing the production playback implementation.
+HTML `data-previewvideo` is a video; `previewThumbURL` in existing JSON fixtures
+is a WebP image. Related `trailerURL` is a WebM preview. These variants remain
+separate: only validated video fields populate internal catalogue metadata;
+trailers/previews never become full playback sources. JSON title/poster wins,
+with missing preview filled from the matching HTML card. Xhamster is the only
+consumer of xhamsterextractor and its provider version advances to 3.
+
+The resolved CloudStream API supports official paged search but does not expose
+`videoPreview` on SearchResponse or supported extra metadata. Preview delivery
+therefore remains blocked at that external API boundary. See
+[the contract, inventory and verification limits](../docs/catalogue-metadata.md).
+Offline regression tests cover preview variants and real session page/query/mode
+requests. Pagination now requires explicit source evidence rather than card count.

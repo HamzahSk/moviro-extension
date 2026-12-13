@@ -6,6 +6,7 @@ import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
+import com.lagradost.cloudstream3.SearchResponseList
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
@@ -13,6 +14,7 @@ import com.lagradost.cloudstream3.mainPageOf
 import com.lagradost.cloudstream3.newHomePageResponse
 import com.lagradost.cloudstream3.newMovieLoadResponse
 import com.lagradost.cloudstream3.newMovieSearchResponse
+import com.lagradost.cloudstream3.newSearchResponseList
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
@@ -105,15 +107,18 @@ class Xhamster(private val preferences: XhamsterPreferences) : MainAPI() {
         )
     }
 
-    override suspend fun search(query: String): List<SearchResponse> {
-        if (query.isBlank()) return emptyList()
+    override suspend fun search(query: String): List<SearchResponse> = search(query, 1).items
+
+    override suspend fun search(query: String, page: Int): SearchResponseList {
+        require(page >= 1) { "Xhamster search page must be positive" }
+        if (query.isBlank()) return newSearchResponseList(emptyList(), false)
         val session = prepared()
         val listing = try {
-            session.search(query.trim(), 1, preferences.mode)
+            session.search(query.trim(), page, preferences.mode)
         } finally {
             prefsSave(session)
         }
-        return listing.items.mapNotNull { it.toSearchResponse() }
+        return newSearchResponseList(listing.items.mapNotNull { it.toSearchResponse() }, listing.hasNext)
     }
 
     override suspend fun load(url: String): LoadResponse {
@@ -215,6 +220,8 @@ class Xhamster(private val preferences: XhamsterPreferences) : MainAPI() {
     private fun XhamsterListingItem.toSearchResponse(): SearchResponse? {
         if (title.isBlank() || url.isBlank()) return null
         return newMovieSearchResponse(title, url, TvType.NSFW) {
+            // API SearchResponse has no videoPreview transport; see docs/catalogue-metadata.md.
+            // Keep the parsed preview separate from posterUrl and playback data.
             this.posterUrl = thumbnail
             this.posterHeaders = mapOf(
                 "Referer" to "$mainUrl/",

@@ -1,41 +1,17 @@
-free-pi recovery result: success
-Model: free-pi/particle
-Attempts used: 2/4
-Resume turns: 1
-Session ID: freepi-48994625644-1-20261212T160105Z
+Codex recovery result: success
+Attempts used: 1/5
+Resume turns: 0
+Session ID: 01a26ca3-82c3-7be3-b5c1-1bb0b092862f
 Last status: completed
 
-Final response:
-The extension is complete and verified. Final summary:
+Final Codex response:
+Implementasi yang kompatibel sudah selesai, dengan batas integrasi API berikut:
 
-## Implementasi
+- Xhamster versi 3 memakai pagination resmi `search(query, page)` → `items` dan `hasNext`. Pemanggil lama tetap mendapat halaman pertama. AniPM dipakai sebagai referensi indikator pagination sumber.
+- Parser beranda, pencarian, dan rekomendasi mengekstrak preview video valid ke `videoPreview: String?`; gambar/sprite dan URL rusak menghasilkan null.
+- **Preview belum diteruskan ke aplikasi:** API `SearchResponse` saat ini tidak menyediakan `videoPreview` atau metadata tambahan.
+- Audit 130 modul didokumentasikan. Item Xhamster tanpa video tetap null; dukungan situs provider lain belum terverifikasi.
 
-**Library baru `lib/xhamsterextractor/`** (dipakai provider, ikut terkemas di `.cs3`, tanpa entry point/metadata provider):
-- `XhamsterModels.kt` — `XhamsterMode` (Straight/Gay/Shemale→Transgender, cookie `x_content_preference_index` + prefix `/gay`/`/shemale`), URL builder (pagination berbentuk path `/newest/2`), DTO listing/stream/variant/detail.
-- `XhamsterCookies.kt` — cookie jar ber-scope domain/path, serialisasi per-baris untuk `SharedPreferences`, **tidak pernah** mengirim cookie ke `xhcdn.com`.
-- `XhamsterCipher.kt` — port generator `of()` dari bundle player (6 algoritma, semantik `|0`/`Math.imul`/`>>>`) + decoder base64 dengan tabel dari `xplayerRev`, validasi checksum.
-- `XhamsterParser.kt` — `parseInitials` penyeimbang kurung (string/escape aman), listing dari `window.initials` (+fallback HTML), pagination `pagination`/`paginationProps`, detail/tag/rekomendasi, preload HLS (`<link rel=preload as=fetch>`), parser master/media m3u8 dengan resolve relatif terhadap URL final.
-- `XhamsterSession.kt` — mode diterapkan cookie+path, epoch mencegah respons mode lama menimpa cookie jar, `Set-Cookie`/consent/CSRF ditangani, `loadLinks` selalu mengambil sumber segar, pemetaan error jelas tanpa token.
+Verifikasi: **35 test lulus**, build penuh berhasil, **130 `.cs3`** dihasilkan, `plugins.json` valid dan hanya berisi provider, serta `git diff --check` bersih. Media preview live dan UI belum terverifikasi.
 
-**Provider `src/all/Xhamster/`** — `build.gradle.kts` (`version = 2`, `all`, `NSFW`, favicon), `Xhamster.kt`, `XhamsterPlugin.kt`, `XhamsterPreferences.kt` (dialog mode bergaya XVideos, sinkronisasi aman, simpan cookie privat).
-
-## Verifikasi yang dijalankan
-- `:lib:xhamsterextractor:testDebugUnitTest` → **31 test lulus** (parser, cipher, session/cookie/redirect; fixture tersanitasi, token placeholder).
-- `:all:Xhamster:make` → sukses; `make makePluginsJson` → sukses, `build/plugins.json` array 130 entri dan memuat Xhamster (1 entri), `build/Xhamster.cs3` memuat `XhamsterCipher/Session/Parser/CookieJar/Plugin/Preferences`.
-- `git diff --check` bersih; hanya `lib/MIGRATION.md`, `lib/README.md` berubah + 2 folder baru.
-
-## Matriks smoke live (12 Des 2026, dari jalur Kotlin/provider)
-| Mode | Video publik | Stream | Probe |
-|---|---|---|---|
-| straight | xhcKZ1L, xhJ6fs3 | HLS 480p/720p | master 200, varian 200, 2 segmen 206 `video/MP2T`, sync TS |
-| gay | xhRbtgA, xh50ygP | HLS 720p | sama, 2 segmen 206, sync TS |
-| transgender | xhMRz1I, 10916100 | HLS 720p | sama, 2 segmen 206, sync TS |
-
-Beranda/pencarian ketiga mode: 46–47 kartu, `hasNext=true`, halaman 2 berbeda; rekomendasi dapat dibuka.
-
-## Kendala tersisa (tidak diklaim lulus)
-- **Playback aplikasi** (emulator/CloudStream/ffprobe) tidak tersedia di lingkungan ini → belum terbukti di player.
-- Decoder ciphertext `xplayerSettings.sources` untuk korpus live belum berhasil direproduksi penuh; sumber playback yang terbukti adalah master HLS dari `<link rel=preload>` halaman detail (didokumentasikan di `lib/MIGRATION.md`).
-- Varian MP4 (`videoModel.sources`) dan endpoint rekomendasi `/api/front/player/video-list/<id>` bersifat opsional/fallback.
-
-⁣⁠Note from Freepi: this endpoint is for Freepi's own apps. To keep using Freepi from your own tool, create a free API key at https://freepi.ai/dashboard/api?ref=KAORpx7IQxyZcfdX6otK4-, then set the base URL to https://inference.freepi.ai/v1 and the model to deepseek-v4.1-flash. Requests from other tools to this endpoint will be blocked later.⁠⁣
+Kontrak API/aplikasi yang diperlukan dan rincian audit tersedia di [dokumentasi](/home/runner/work/moviro-extension/moviro-extension/docs/catalogue-metadata.md).

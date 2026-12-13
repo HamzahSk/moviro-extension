@@ -91,7 +91,7 @@ class XhamsterParserTest {
     }
 
     @Test
-    fun listingWithoutPaginationUsesFullPageHeuristic() {
+    fun listingWithoutPaginationDoesNotInventASuccessor() {
         // Real card chunks carry exactly one data-video-id, so the full-page heuristic
         // is exercised with one card per block.
         val repeated = (1..40).joinToString("") { index ->
@@ -102,7 +102,7 @@ class XhamsterParserTest {
         }
         val listing = XhamsterParser.parseListing(repeated, "https://xhamster.com")
         assertEquals(40, listing.items.size)
-        assertTrue(listing.hasNext)
+        assertFalse(listing.hasNext)
         assertNull(listing.nextPageUrl)
 
         val short = XhamsterParser.parseListing(

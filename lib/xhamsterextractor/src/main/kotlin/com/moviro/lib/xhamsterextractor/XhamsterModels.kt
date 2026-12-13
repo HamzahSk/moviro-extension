@@ -134,6 +134,8 @@ data class XhamsterListingItem(
     val views: Long? = null,
     val uploader: String? = null,
     val quality: String? = null,
+    /** Validated catalogue video only; upstream SearchResponse cannot transport it yet. */
+    val videoPreview: String? = null,
 )
 
 data class XhamsterListing(

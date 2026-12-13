@@ -96,34 +96,41 @@ selesai; jangan berhenti pada usulan atau contoh kode.
 - Tambahkan dukungan meminta halaman berikutnya pada pencarian, terutama
   provider Xhamster. Audit ekstensi lain untuk referensi kontrak pagination
   yang sudah dipakai, khususnya
-  `src/en/AniPM/src/main/kotlin/com/moviro/AniPMProvider.kt` dan library API
-  yang dipanggilnya. AniPM meneruskan `res?.hasNextPage == true` menjadi
-  `hasNext` pada `newHomePageResponse`; gunakan sebagai referensi penentuan
-  halaman lanjutan berdasarkan respons sumber. Itu contoh pagination beranda,
-  bukan bukti bahwa API pencarian mendukung pagination.
+  **`src/ar/YouTube/src/main/kotlin/com/moviro/YoutubeProvider.kt`**. YouTube
+  sudah mengimplementasikan `search(query, page): SearchResponseList?` dan
+  mengembalikan `newSearchResponseList(results, !savedContinuationToken.isNullOrBlank())`.
+  Pemanggil lama `search(query)` diteruskan ke `search(query, 1)?.items`.
+  Gunakan pola kontrak pencarian ini sebagai referensi utama, termasuk
+  penerusan hasil dan indikator halaman berikutnya.
 - Periksa ulang `buildSearchUrl`, `xhamsterSearch`, dan `parseListing` di
   `xhamster-toolkit.js`: pencarian mendukung parameter `page` dan menghasilkan
   informasi `pagination`. Cocokkan dengan `XhamsterSession.search(query, page,
   mode)` dan parser Kotlin aktif. Provider saat ini memanggil pencarian dengan
   halaman `1`; teruskan halaman yang diminta aplikasi sampai ke request situs,
   jangan selalu mengambil halaman pertama.
-- Audit kontrak API bersama sebelum mengedit: `search(query): List<SearchResponse>`
-  yang dipakai saat ini tidak menerima nomor halaman atau mengembalikan
-  `hasNext`. Gunakan API pagination resmi jika tersedia. Jika belum tersedia,
-  jelaskan dan implementasikan bagian kompatibel yang dapat dikerjakan di repo
-  ini, serta dokumentasikan perubahan API/aplikasi yang masih diperlukan.
-  Jangan membuat override yang tidak ada atau mengklaim aplikasi bisa memuat
-  halaman berikutnya hanya karena fungsi internal library menerima `page`.
-- Target kontrak pencarian berhalaman secara konseptual adalah request
-  `search(query, page)` dan respons berisi `items`, `page`, serta `hasNext`.
-  Sesuaikan bentuk final dengan API aktual dan dokumentasikan agar aplikasi
-  mudah disesuaikan. Metadata pagination berada pada respons kumpulan hasil,
+- Verifikasi signature API dependency saat build, lalu gunakan overload
+  `search(query, page): SearchResponseList?` dan builder `newSearchResponseList`
+  seperti YouTube. `search(query): List<SearchResponse>` saja belum membawa
+  pagination. Jangan membuat format respons alternatif jika kontrak yang
+  dipakai YouTube sudah tersedia; jika ditemukan ketidakcocokan dependency,
+  laporkan bukti dan perubahan integrasi yang diperlukan.
+- Target kontrak pencarian adalah request `search(query, page)` dan respons
+  `SearchResponseList` yang membawa item serta indikator halaman berikutnya
+  sesuai API aktual. Nomor halaman dikelola pemanggil; jangan menganggap
+  respons memiliki field `page` tanpa memeriksa modelnya. Dokumentasikan
+  bentuk final agar aplikasi mudah disesuaikan. Metadata pagination berada
+  pada respons kumpulan hasil,
   terpisah dari metadata kartu `videoPreview`. Pertahankan kompatibilitas
   pemanggil `search(query)` lama sebagai halaman pertama.
 - Tentukan `hasNext` dari next link, cursor, `hasNextPage`, atau informasi
   pagination aktual situs; jangan selalu `true` atau hanya menebak dari jumlah
   item jika sumber menyediakan indikator eksplisit. Jika situs memakai cursor,
   pertahankan cursor sesuai kontrak dan jangan mengarang nomor halaman.
+- YouTube memakai continuation token untuk halaman lanjutan; Xhamster memakai
+  parameter halaman sesuai scraper. Ikuti kontrak API YouTube, lalu sesuaikan
+  mekanisme request dengan situs masing-masing. Jangan menyalin state token
+  global atau penanganan error secara mentah: isolasi state per query/mode
+  dan bedakan error dari akhir hasil.
 - Jaga query, encoding, mode, dan session konsisten antarhalaman. Hentikan
   pagination saat sumber menunjukkan halaman terakhir. Situs yang tidak
   mendukung pagination mengembalikan `hasNext = false`. Kegagalan jaringan
@@ -163,5 +170,5 @@ selesai; jangan berhenti pada usulan atau contoh kode.
   marker pemicu sesi.
 - Ringkasan akhir wajib menyebut kontrak `videoPreview` yang digunakan, provider
   dan jalur yang diperbarui, provider tanpa dukungan preview, hasil test/build,
-  kontrak pagination pencarian dan referensi AniPM yang digunakan, serta kendala
+  kontrak pagination pencarian dan referensi YouTube yang digunakan, serta kendala
   integrasi/API atau verifikasi yang masih ada.
