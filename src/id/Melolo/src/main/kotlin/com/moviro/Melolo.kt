@@ -293,11 +293,24 @@ class Melolo : MainAPI() {
         asString(bookInfo["language"])?.let { tags.add(it.uppercase()) }
 
         val itemIds = mutableListOf<String>()
-        val itemList = asList(data["item_list"])
+        val itemList = asList(data["item_list"]) ?: asList(data["video_list"]) ?: asList(data["episode_list"])
         if (itemList != null) {
             for (item in itemList) {
-                val id = asString(item)
-                if (!id.isNullOrBlank()) itemIds.add(id)
+                when (item) {
+                    is String, is Number -> {
+                        val id = asString(item)
+                        if (!id.isNullOrBlank()) itemIds.add(id)
+                    }
+                    is Map<*, *> -> {
+                        val m = asMap(item) ?: continue
+                        val id = asString(m["item_id"])
+                            ?: asString(m["video_id"])
+                            ?: asString(m["vid"])
+                            ?: asString(m["episode_id"])
+                            ?: asString(m["id"])
+                        if (!id.isNullOrBlank()) itemIds.add(id)
+                    }
+                }
             }
         }
 
@@ -323,7 +336,7 @@ class Melolo : MainAPI() {
         val episodes = itemIds.mapIndexed { index, videoId ->
             val epNum = index + 1
             val isLocked = videoId in paidIds
-            newEpisode("$mainUrl/video/$videoId") {
+            newEpisode("$mainUrl/video/$videoId?bookId=$bookId") {
                 this.name = "Episode $epNum"
                 this.episode = epNum
                 this.season = 1
@@ -345,16 +358,44 @@ class Melolo : MainAPI() {
     private fun decodeBase64Url(value: Any?): String? {
         val raw = asString(value) ?: return null
         if (raw.startsWith("http://") || raw.startsWith("https://")) return raw
-        // Some values may be URL-escaped base64-ish; try plain base64 decode
-        val decoded = runCatching {
-            val bytes = Base64.decode(raw, Base64.DEFAULT)
-            String(bytes, Charsets.UTF_8).trim()
-        }.getOrNull() ?: runCatching {
-            val bytes = java.util.Base64.getDecoder().decode(raw)
-            String(bytes, Charsets.UTF_8).trim()
-        }.getOrNull() ?: return null
 
-        return decoded.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        val candidates = listOf(
+            runCatching { Base64.decode(raw, Base64.DEFAULT) }.getOrNull(),
+            runCatching { Base64.decode(raw, Base64.URL_SAFE) }.getOrNull(),
+            runCatching { Base64.decode(raw, Base64.NO_WRAP) }.getOrNull(),
+            runCatching { Base64.decode(raw, Base64.NO_WRAP or Base64.URL_SAFE) }.getOrNull(),
+            runCatching { java.util.Base64.getDecoder().decode(raw) }.getOrNull(),
+            runCatching { java.util.Base64.getUrlDecoder().decode(raw) }.getOrNull(),
+            runCatching {
+                // Some payloads are URL-safe base64 without padding.
+                var s = raw.trim().replace('-', '+').replace('_', '/')
+                val mod = s.length % 4
+                if (mod != 0) s += "=".repeat(4 - mod)
+                java.util.Base64.getDecoder().decode(s)
+            }.getOrNull(),
+        )
+
+        for (bytes in candidates) {
+            if (bytes == null) continue
+            val decoded = runCatching { String(bytes, Charsets.UTF_8).trim() }.getOrNull() ?: continue
+            val cleaned = decoded.trim().trim('"', '\'')
+            if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) return cleaned
+
+            // Sometimes the decoded payload is a tiny JSON wrapper containing the URL.
+            if (cleaned.startsWith("{")) {
+                val nested = tryParseJson<Map<String, Any?>>(cleaned)
+                val nestedUrl = asString(nested?.get("main_url"))
+                    ?: asString(nested?.get("backup_url"))
+                    ?: asString(nested?.get("backup_url_1"))
+                    ?: asString(nested?.get("url"))
+                    ?: asString(nested?.get("play_url"))
+                if (nestedUrl != null && (nestedUrl.startsWith("http://") || nestedUrl.startsWith("https://"))) {
+                    return nestedUrl
+                }
+            }
+        }
+
+        return null
     }
 
     private data class VideoVariant(
@@ -380,34 +421,186 @@ class Melolo : MainAPI() {
 
     private fun parseVideoModelString(videoModelStr: String): List<VideoVariant> {
         val root = tryParseJson<Map<String, Any?>>(videoModelStr) ?: return emptyList()
-        val videoList = asMap(root["video_list"]) ?: return emptyList()
+        return extractVariantsFromModel(root)
+    }
 
+    private fun extractUrlFromVariant(vm: Map<String, Any?>): String? {
+        for (key in listOf("main_url", "backup_url_1", "backup_url", "url", "play_url", "download_url", "video_url", "play_addr", "download_addr", "mp4_url", "hls_url", "hls", "mp4", "src")) {
+            val raw = vm[key] ?: continue
+
+            // Direct string / encoded string
+            val direct = decodeBase64Url(raw)
+            if (direct != null) return direct
+
+            // Nested object like {"url_list": ["https://..."], "uri": "..."}
+            val nested = asMap(raw)
+            if (nested != null) {
+                val fromList = asList(nested["url_list"])
+                    ?: asList(nested["urlList"])
+                    ?: asList(nested["urls"])
+                    ?: asList(nested["download_urls"])
+                if (fromList != null) {
+                    for (u in fromList) {
+                        val decoded = decodeBase64Url(u)
+                        if (decoded != null) return decoded
+                        // sometimes url_list entries are objects
+                        val uMap = asMap(u)
+                        if (uMap != null) {
+                            val u2 = decodeBase64Url(uMap["url"])
+                                ?: decodeBase64Url(uMap["main_url"])
+                                ?: decodeBase64Url(uMap["backup_url"])
+                            if (u2 != null) return u2
+                        }
+                    }
+                }
+                val fromStr = decodeBase64Url(nested["main_url"])
+                    ?: decodeBase64Url(nested["backup_url"])
+                    ?: decodeBase64Url(nested["backup_url_1"])
+                    ?: decodeBase64Url(nested["url"])
+                    ?: decodeBase64Url(nested["src"])
+                if (fromStr != null) return fromStr
+            }
+
+            // Sometimes it's a JSON-encoded string containing an object with url_list
+            val rawStr = asString(raw)
+            if (rawStr != null && rawStr.startsWith("{")) {
+                val inner = tryParseJson<Map<String, Any?>>(rawStr)
+                if (inner != null) {
+                    val innerList = asList(inner["url_list"]) ?: asList(inner["urlList"])
+                    if (innerList != null) {
+                        for (u in innerList) {
+                            val decoded = decodeBase64Url(u)
+                            if (decoded != null) return decoded
+                        }
+                    }
+                    val innerUrl = decodeBase64Url(inner["main_url"])
+                        ?: decodeBase64Url(inner["url"])
+                    if (innerUrl != null) return innerUrl
+                }
+            }
+        }
+        return null
+    }
+
+    private fun extractVariantsFromModel(model: Map<String, Any?>): List<VideoVariant> {
+        // Primary: video_list is a dict (video_1, video_2, ...)
+        val videoList = asMap(model["video_list"])
         val out = mutableListOf<VideoVariant>()
-        for ((_, v) in videoList) {
-            val vm = asMap(v) ?: continue
-            val url = decodeBase64Url(vm["main_url"])
-                ?: decodeBase64Url(vm["backup_url_1"])
-                ?: decodeBase64Url(vm["backup_url"])
-                ?: continue
-            val def = asString(vm["definition"])
-            val height = asInt(vm["vheight"]) ?: asInt(vm["quality"])
-            out.add(VideoVariant(url = url, definition = def, height = height))
+
+        if (videoList != null) {
+            for ((_, v) in videoList) {
+                val vm = asMap(v) ?: continue
+                val url = extractUrlFromVariant(vm) ?: continue
+                val def = asString(vm["definition"])
+                val height = asInt(vm["vheight"]) ?: asInt(vm["quality"]) ?: asInt(vm["height"])
+                    ?: def?.replace("p", "", ignoreCase = true)?.trim()?.toIntOrNull()
+                out.add(VideoVariant(url = url, definition = def, height = height))
+            }
         }
 
-        // Deduplicate by url, prefer higher quality first
+        // Fallback: video_list is a list
+        if (out.isEmpty()) {
+            val videoListArr = asList(model["video_list"])
+            if (videoListArr != null) {
+                for (v in videoListArr) {
+                    val vm = asMap(v) ?: continue
+                    val url = extractUrlFromVariant(vm) ?: continue
+                    val def = asString(vm["definition"])
+                    val height = asInt(vm["vheight"]) ?: asInt(vm["quality"]) ?: asInt(vm["height"])
+                    out.add(VideoVariant(url = url, definition = def, height = height))
+                }
+            }
+        }
+
+        // Fallback: dynamic_video.dynamic_video_list (some ByteDance models)
+        if (out.isEmpty()) {
+            val dynamicVideo = asMap(model["dynamic_video"])
+            val dynList = asList(dynamicVideo?.get("dynamic_video_list"))
+            if (dynList != null) {
+                for (v in dynList) {
+                    val vm = asMap(v) ?: continue
+                    val url = extractUrlFromVariant(vm) ?: continue
+                    val def = asString(vm["definition"])
+                    val height = asInt(vm["vheight"]) ?: asInt(vm["quality"]) ?: asInt(vm["height"])
+                        ?: def?.replace("p", "", ignoreCase = true)?.trim()?.toIntOrNull()
+                    out.add(VideoVariant(url = url, definition = def, height = height))
+                }
+            }
+        }
+
+        // Fallback: direct url fields on the model itself
+        if (out.isEmpty()) {
+            val direct = extractUrlFromVariant(model)
+            if (direct != null) {
+                val def = asString(model["definition"])
+                val height = asInt(model["vheight"]) ?: asInt(model["quality"]) ?: asInt(model["height"])
+                    ?: def?.replace("p", "", ignoreCase = true)?.trim()?.toIntOrNull()
+                out.add(VideoVariant(url = direct, definition = def, height = height))
+            }
+        }
+
         return out.distinctBy { it.url }
             .sortedByDescending { it.height ?: 0 }
     }
 
-    override suspend fun loadLinks(
-        data: String,
-        isCasting: Boolean,
-        subtitleCallback: (SubtitleFile) -> Unit,
-        callback: (ExtractorLink) -> Unit,
-    ): Boolean {
-        val videoId = extractVideoId(data)
-            ?: throw ErrorLoadingException("Video ID tidak ditemukan: $data")
+    private fun extractVariantsFromResponse(resp: Map<String, Any?>): List<VideoVariant> {
+        val dataRaw = resp["data"]
+        if (dataRaw is String) {
+            val v = parseVideoModelString(dataRaw)
+            if (v.isNotEmpty()) return v
+        }
+        val dataMap = asMap(dataRaw) ?: asMap(resp) ?: return emptyList()
 
+        // Case 1: data.video_model is a JSON string (verified format)
+        val videoModelRaw = dataMap["video_model"]
+            ?: dataMap["videoModel"]
+            ?: dataMap["model"]
+
+        when (videoModelRaw) {
+            is String -> {
+                val variants = parseVideoModelString(videoModelRaw)
+                if (variants.isNotEmpty()) return variants
+            }
+            is Map<*, *> -> {
+                val modelMap = asMap(videoModelRaw)
+                if (modelMap != null) {
+                    val variants = extractVariantsFromModel(modelMap)
+                    if (variants.isNotEmpty()) return variants
+                }
+            }
+        }
+
+        // Case 2: data itself contains video_list
+        val directFromData = extractVariantsFromModel(dataMap)
+        if (directFromData.isNotEmpty()) return directFromData
+
+        // Case 3: data.video_info or nested object
+        for (key in listOf("video_info", "videoInfo", "play_info", "playInfo", "video")) {
+            val nested = asMap(dataMap[key])
+            if (nested != null) {
+                val v = extractVariantsFromModel(nested)
+                if (v.isNotEmpty()) return v
+
+                // nested might itself have a video_model string
+                val nestedModel = nested["video_model"]
+                if (nestedModel is String) {
+                    val v2 = parseVideoModelString(nestedModel)
+                    if (v2.isNotEmpty()) return v2
+                }
+            }
+        }
+
+        // Case 4: top-level video_list (no data wrapper)
+        if (resp !== dataMap) {
+            val topLevel = extractVariantsFromModel(resp)
+            if (topLevel.isNotEmpty()) return topLevel
+        }
+
+        return emptyList()
+    }
+
+    private suspend fun requestVideoModel(videoId: String): Map<String, Any?>? {
+        // Primary: verified live format (DramaboxD/teardown) with biz_param
         val body = mapOf(
             "video_id" to videoId,
             "biz_param" to mapOf(
@@ -418,35 +611,241 @@ class Melolo : MainAPI() {
                 "caller_scene" to "series",
             ),
         )
+        val resp = runCatching { apiPost("/novel/player/video_model/v1/", body) }.getOrNull()
+        if (resp != null) {
+            val code = asInt(resp["code"])
+            if (code == null || code == 0) return resp
+        }
+        return resp
+    }
 
-        val resp = apiPost("/novel/player/video_model/v1/", body)
-            ?: throw ErrorLoadingException("Gagal memuat stream")
+    private suspend fun requestVideoModelSimple(videoId: String): Map<String, Any?>? {
+        // Fallback: simpler body with same common params
+        val body = mapOf(
+            "video_id" to videoId,
+            "content_type" to 0,
+        )
+        return runCatching { apiPost("/novel/player/video_model/v1/", body) }.getOrNull()
+    }
+
+    private suspend fun requestVideoModelMeloloWrapperStyle(videoId: String): Map<String, Any?>? {
+        // Fallback: melolowrapper (v5.5.4) style params + simple body
+        val params = linkedMapOf(
+            "aid" to appId,
+            "device_platform" to "android",
+            "version_code" to "55418",
+            "app_language" to "en",
+            "app_region" to "ID",
+            "region" to "ID",
+            "current_region" to "ID",
+            "sys_region" to "ID",
+            "language" to "en",
+            "sys_language" to "en",
+        )
+        val query = params.entries.joinToString("&") { (k, v) -> "${urlEncode(k)}=${urlEncode(v)}" }
+        val url = "$apiBase/novel/player/video_model/v1/?$query"
+        val bodyJson = JSONObject(
+            mapOf(
+                "video_id" to videoId,
+                "content_type" to 0,
+            )
+        ).toString()
+        val text = runCatching {
+            app.post(
+                url,
+                headers = apiHeaders + mapOf("Content-Type" to "application/json"),
+                json = JsonAsString(bodyJson),
+            ).text
+        }.getOrNull() ?: return null
+        return tryParseJson<Map<String, Any?>>(text)
+    }
+
+    private suspend fun requestVideoModelMeloloWrapperBizParam(videoId: String): Map<String, Any?>? {
+        // Fallback: melolowrapper-style params + biz_param body
+        val params = linkedMapOf(
+            "aid" to appId,
+            "device_platform" to "android",
+            "version_code" to "55418",
+            "app_language" to "en",
+            "app_region" to "ID",
+            "region" to "ID",
+            "current_region" to "ID",
+            "sys_region" to "ID",
+            "language" to "en",
+            "sys_language" to "en",
+        )
+        val query = params.entries.joinToString("&") { (k, v) -> "${urlEncode(k)}=${urlEncode(v)}" }
+        val url = "$apiBase/novel/player/video_model/v1/?$query"
+        val bodyJson = JSONObject(
+            mapOf(
+                "video_id" to videoId,
+                "biz_param" to mapOf(
+                    "video_platform" to 1024,
+                    "need_all_video_definition" to true,
+                    "use_os_player" to false,
+                    "video_id_type" to 0,
+                    "caller_scene" to "series",
+                ),
+            )
+        ).toString()
+        val text = runCatching {
+            app.post(
+                url,
+                headers = apiHeaders + mapOf("Content-Type" to "application/json"),
+                json = JsonAsString(bodyJson),
+            ).text
+        }.getOrNull() ?: return null
+        return tryParseJson<Map<String, Any?>>(text)
+    }
+
+    private suspend fun requestVideoDetailBySeries(bookId: String, videoId: String): Map<String, Any?>? {
+        // Fallback: video_detail endpoint (series-level), then look for matching item.
+        val params = linkedMapOf(
+            "aid" to appId,
+            "device_platform" to "android",
+            "version_code" to "55418",
+            "app_language" to "en",
+            "app_region" to "ID",
+            "region" to "ID",
+            "current_region" to "ID",
+            "sys_region" to "ID",
+            "language" to "en",
+            "sys_language" to "en",
+        )
+        val query = params.entries.joinToString("&") { (k, v) -> "${urlEncode(k)}=${urlEncode(v)}" }
+        val url = "$apiBase/novel/player/video_detail/v1/?$query"
+        val bodyJson = JSONObject(
+            mapOf(
+                "series_id" to bookId,
+                "content_type" to 0,
+            )
+        ).toString()
+        val text = runCatching {
+            app.post(
+                url,
+                headers = apiHeaders + mapOf("Content-Type" to "application/json"),
+                json = JsonAsString(bodyJson),
+            ).text
+        }.getOrNull() ?: return null
+        val resp = tryParseJson<Map<String, Any?>>(text) ?: return null
+
+        // Try to extract variants from the whole response first
+        val direct = extractVariantsFromResponse(resp)
+        if (direct.isNotEmpty()) return resp
+
+        // Some responses include per-episode data; search for the matching videoId
+        val dataMap = asMap(resp["data"]) ?: return resp
+        val items = asList(dataMap["video_list"])
+            ?: asList(dataMap["item_list"])
+            ?: asList(dataMap["episode_list"])
+        if (items != null) {
+            for (item in items) {
+                val m = asMap(item) ?: continue
+                val id = asString(m["video_id"]) ?: asString(m["vid"]) ?: asString(m["item_id"])
+                if (id == videoId) {
+                    // Try to parse this item as a model
+                    val v = extractVariantsFromModel(m)
+                    if (v.isNotEmpty()) {
+                        return mapOf("data" to m)
+                    }
+                    val vm = m["video_model"]
+                    if (vm is String) {
+                        return mapOf("data" to mapOf("video_model" to vm))
+                    }
+                }
+            }
+        }
+        return resp
+    }
+
+    override suspend fun loadLinks(
+        data: String,
+        isCasting: Boolean,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit,
+    ): Boolean {
+        val videoId = extractVideoId(data)
+            ?: throw ErrorLoadingException("Video ID tidak ditemukan: $data")
+        val bookId = Regex("""[?&]bookId=(\d+)""").find(data)?.groupValues?.getOrNull(1)
+
+        // Attempt 1: full biz_param body (verified by teardown/DramaboxD)
+        var resp = requestVideoModel(videoId)
+        var variants = resp?.let { extractVariantsFromResponse(it) }.orEmpty()
+
+        // Attempt 2: simpler body (same params)
+        if (variants.isEmpty()) {
+            val resp2 = requestVideoModelSimple(videoId)
+            if (resp2 != null) {
+                val v2 = extractVariantsFromResponse(resp2)
+                if (v2.isNotEmpty()) {
+                    resp = resp2
+                    variants = v2
+                } else if (resp == null) {
+                    resp = resp2
+                }
+            }
+        }
+
+        // Attempt 3: melolowrapper-style params/body
+        if (variants.isEmpty()) {
+            val resp3 = requestVideoModelMeloloWrapperStyle(videoId)
+            if (resp3 != null) {
+                val v3 = extractVariantsFromResponse(resp3)
+                if (v3.isNotEmpty()) {
+                    resp = resp3
+                    variants = v3
+                } else if (resp == null) {
+                    resp = resp3
+                }
+            }
+        }
+
+        // Attempt 4: melolowrapper-style params + biz_param body
+        if (variants.isEmpty()) {
+            val resp4 = requestVideoModelMeloloWrapperBizParam(videoId)
+            if (resp4 != null) {
+                val v4 = extractVariantsFromResponse(resp4)
+                if (v4.isNotEmpty()) {
+                    resp = resp4
+                    variants = v4
+                } else if (resp == null) {
+                    resp = resp4
+                }
+            }
+        }
+
+        // Attempt 5: series video_detail endpoint (best-effort fallback)
+        if (variants.isEmpty() && !bookId.isNullOrBlank()) {
+            val resp5 = requestVideoDetailBySeries(bookId, videoId)
+            if (resp5 != null) {
+                val v5 = extractVariantsFromResponse(resp5)
+                if (v5.isNotEmpty()) {
+                    resp = resp5
+                    variants = v5
+                } else if (resp == null) {
+                    resp = resp5
+                }
+            }
+        }
+
+        if (resp == null) throw ErrorLoadingException("Gagal memuat stream")
 
         val code = asInt(resp["code"])
         if (code != null && code != 0) {
             val msg = asString(resp["message"]) ?: "code $code"
-            throw ErrorLoadingException("Melolo stream error: $msg")
+            // If the primary request returned an error, surface it clearly
+            if (variants.isEmpty()) throw ErrorLoadingException("Melolo stream error: $msg")
         }
 
-        val dataMap = asMap(resp["data"]) ?: throw ErrorLoadingException("Data stream kosong")
-
-        // video_model can be a JSON string or an object
-        val videoModelRaw = dataMap["video_model"]
-        val variants: List<VideoVariant> = when (videoModelRaw) {
-            is String -> parseVideoModelString(videoModelRaw)
-            is Map<*, *> -> {
-                val modelMap = asMap(videoModelRaw) ?: emptyMap()
-                val json = JSONObject(modelMap).toString()
-                parseVideoModelString(json)
-            }
-            else -> emptyList()
-        }
-
+        // Fallback: direct URL fields in response data
         if (variants.isEmpty()) {
-            // Fallback: sometimes the URL might be directly in data
-            val directUrl = decodeBase64Url(dataMap["main_url"])
+            val dataMap = asMap(resp["data"]) ?: asMap(resp) ?: emptyMap()
+            val directUrl = extractUrlFromVariant(dataMap)
+                ?: decodeBase64Url(dataMap["main_url"])
                 ?: decodeBase64Url(dataMap["play_url"])
                 ?: decodeBase64Url(dataMap["url"])
+                ?: decodeBase64Url(dataMap["download_url"])
+                ?: decodeBase64Url(dataMap["video_url"])
             if (directUrl != null) {
                 callback(
                     newExtractorLink(
@@ -462,7 +861,11 @@ class Melolo : MainAPI() {
                 )
                 return true
             }
-            throw ErrorLoadingException("Stream tidak ditemukan (mungkin terkunci)")
+
+            val msg = asString(dataMap["message"])
+                ?: asString(resp["message"])
+            val hint = if (!msg.isNullOrBlank()) " ($msg)" else ""
+            throw ErrorLoadingException("Stream tidak ditemukan$hint")
         }
 
         var emitted = 0
