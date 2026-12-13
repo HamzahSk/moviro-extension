@@ -363,6 +363,21 @@ class Melolo : MainAPI() {
         val height: Int?,
     )
 
+    private fun qualityFromHeight(height: Int?): Int {
+        return when {
+            height == null -> Qualities.Unknown.value
+            height >= 2160 -> Qualities.P2160.value
+            height >= 1440 -> Qualities.P1440.value
+            height >= 1080 -> Qualities.P1080.value
+            height >= 720 -> Qualities.P720.value
+            height >= 480 -> Qualities.P480.value
+            height >= 360 -> Qualities.P360.value
+            height >= 240 -> Qualities.P240.value
+            height >= 144 -> Qualities.P144.value
+            else -> Qualities.Unknown.value
+        }
+    }
+
     private fun parseVideoModelString(videoModelStr: String): List<VideoVariant> {
         val root = tryParseJson<Map<String, Any?>>(videoModelStr) ?: return emptyList()
         val videoList = asMap(root["video_list"]) ?: return emptyList()
@@ -435,10 +450,10 @@ class Melolo : MainAPI() {
             if (directUrl != null) {
                 callback(
                     newExtractorLink(
-                        source = name,
-                        name = name,
-                        url = directUrl,
-                        type = INFER_TYPE,
+                        name,
+                        name,
+                        directUrl,
+                        INFER_TYPE,
                     ) {
                         this.referer = "$mainUrl/"
                         this.headers = streamHeaders
@@ -452,17 +467,15 @@ class Melolo : MainAPI() {
 
         var emitted = 0
         for (variant in variants) {
-            val quality = variant.height
-                ?.let { Qualities.getQualityFromName("${it}p") }
-                ?: Qualities.Unknown.value
+            val quality = qualityFromHeight(variant.height)
 
             val label = variant.definition ?: variant.height?.let { "${it}p" } ?: "Auto"
             callback(
                 newExtractorLink(
-                    source = name,
-                    name = "$name $label",
-                    url = variant.url,
-                    type = INFER_TYPE,
+                    name,
+                    "$name $label",
+                    variant.url,
+                    INFER_TYPE,
                 ) {
                     this.referer = "$mainUrl/"
                     this.headers = streamHeaders
