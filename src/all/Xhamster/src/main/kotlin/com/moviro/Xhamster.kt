@@ -22,6 +22,7 @@ import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.moviro.lib.core.extractorClient
 import com.moviro.lib.xhamsterextractor.XhamsterListingItem
 import com.moviro.lib.xhamsterextractor.XhamsterMode
+import com.moviro.lib.xhamsterextractor.XhamsterPreviewSearchResponse
 import com.moviro.lib.xhamsterextractor.XhamsterSession
 import com.moviro.lib.xhamsterextractor.XhamsterStreamType
 import com.moviro.lib.xhamsterextractor.XhamsterUrls
@@ -219,15 +220,23 @@ class Xhamster(private val preferences: XhamsterPreferences) : MainAPI() {
 
     private fun XhamsterListingItem.toSearchResponse(): SearchResponse? {
         if (title.isBlank() || url.isBlank()) return null
-        return newMovieSearchResponse(title, url, TvType.NSFW) {
-            // API SearchResponse has no videoPreview transport; see docs/catalogue-metadata.md.
-            // Keep the parsed preview separate from posterUrl and playback data.
+        val card = newMovieSearchResponse(title, url, TvType.NSFW) {
             this.posterUrl = thumbnail
             this.posterHeaders = mapOf(
                 "Referer" to "$mainUrl/",
                 "User-Agent" to XhamsterUrls.USER_AGENT,
             )
         }
+        return videoPreview?.let {
+            XhamsterPreviewSearchResponse(
+                card,
+                it,
+                mapOf(
+                    "Referer" to "$mainUrl/",
+                    "User-Agent" to XhamsterUrls.USER_AGENT,
+                ),
+            )
+        } ?: card
     }
 
     companion object {

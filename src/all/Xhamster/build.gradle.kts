@@ -1,4 +1,4 @@
-version = 3
+version = 4
 
 cloudstream {
     description = "xHamster catalogue: straight, gay and transgender modes, search and playback"

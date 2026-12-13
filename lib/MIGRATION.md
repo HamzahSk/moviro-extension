@@ -447,6 +447,15 @@ requests. Pagination now requires explicit source evidence rather than card coun
 
 ## Xhamster preview recheck (2026-12-13)
 
+Follow-up: the version 4 provider transports parsed preview metadata through a
+delegating SearchResponse with public getVideoPreview/getVideoPreviewHeaders
+getters. The sibling Moviro app reads these generically before mapping cards;
+getYear preserves concrete movie metadata. Shared CloudStream ABI, parser,
+session, playback, query encoding and cookie contracts remain unchanged. Only
+Xhamster consumes this library. Preview headers explicitly carry Referer/UA,
+independently of poster metadata. No local Gradle build/test or device playback
+was performed, per the user’s instruction; see docs/catalogue-metadata.md.
+
 Audited the active snapshot `d461c7b`, Kotlin parser/model/session, provider and
 all dependency call sites before editing. No extractor implementation was
 replaced. The standalone toolkit's `mapThumbItem` incorrectly exposed image

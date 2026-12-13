@@ -1,5 +1,40 @@
 # Catalogue video preview and search pagination audit
 
+## Current plugin transport (2026-12-13, provider version 4)
+
+The sections below describe the earlier API limitation. The provider now returns
+`XhamsterPreviewSearchResponse` for cards with parsed video previews. It implements
+`SearchResponse` by delegation and exposes a public `getVideoPreview(): String`
+getter. Home, search and recommendations all use this mapping. Items without a
+preview keep the ordinary MovieSearchResponse. `trailerURL` remains the preferred
+JSON source; existing HTML and legacy video preview fallbacks are retained.
+
+The shared SearchResponse interface is unchanged. An application can read the
+optional property without depending on the plugin's class at compile time:
+
+```kotlin
+fun SearchResponse.previewUrl(): String? = runCatching {
+    javaClass.getMethod("getVideoPreview").invoke(this) as? String
+}.getOrNull()?.takeIf { it.isNotBlank() }
+```
+
+The wrapper also exposes `getVideoPreviewHeaders(): Map<String, String>` with
+explicit Referer/User-Agent for preview requests, and `getYear()` to preserve
+movie metadata across delegation. Preview metadata never reuses poster headers.
+
+The sibling Moviro app in `../Freepi-Agent` now reads these optional public
+getters in `CsCatalogDataSource.card`, preserving the URL (including encoded
+query) and independently supplied headers as nullable `MovieCard.videoPreview`.
+The common mapper covers home, listing/search continuations and recommendations;
+repository caches retain the complete card. Existing press-and-hold preview UI
+uses those headers, muted looping playback and poster fallback on failure.
+No preview value is placed in poster headers, detail URLs or full playback data.
+
+Regression cases were added for the transport and all app mapping routes.
+No Gradle build or Kotlin tests were run in Termux at the user’s request.
+Device playback and live preview media remain unverified; this is a source-level
+integration, not a claim that an installed APK or plugin has been updated.
+
 ## Recheck on 2026-12-13
 
 The root toolkit had two different meanings for `preview`: `parseCard` read
