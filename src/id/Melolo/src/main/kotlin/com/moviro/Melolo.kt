@@ -293,11 +293,24 @@ class Melolo : MainAPI() {
         asString(bookInfo["language"])?.let { tags.add(it.uppercase()) }
 
         val itemIds = mutableListOf<String>()
-        val itemList = asList(data["item_list"])
+        val itemList = asList(data["item_list"]) ?: asList(data["video_list"]) ?: asList(data["episode_list"])
         if (itemList != null) {
             for (item in itemList) {
-                val id = asString(item)
-                if (!id.isNullOrBlank()) itemIds.add(id)
+                when (item) {
+                    is String, is Number -> {
+                        val id = asString(item)
+                        if (!id.isNullOrBlank()) itemIds.add(id)
+                    }
+                    is Map<*, *> -> {
+                        val m = asMap(item) ?: continue
+                        val id = asString(m["item_id"])
+                            ?: asString(m["video_id"])
+                            ?: asString(m["vid"])
+                            ?: asString(m["episode_id"])
+                            ?: asString(m["id"])
+                        if (!id.isNullOrBlank()) itemIds.add(id)
+                    }
+                }
             }
         }
 
@@ -412,7 +425,7 @@ class Melolo : MainAPI() {
     }
 
     private fun extractUrlFromVariant(vm: Map<String, Any?>): String? {
-        for (key in listOf("main_url", "backup_url_1", "backup_url", "url", "play_url", "download_url", "video_url", "play_addr", "download_addr", "src")) {
+        for (key in listOf("main_url", "backup_url_1", "backup_url", "url", "play_url", "download_url", "video_url", "play_addr", "download_addr", "mp4_url", "hls_url", "hls", "mp4", "src")) {
             val raw = vm[key] ?: continue
 
             // Direct string / encoded string
@@ -480,6 +493,7 @@ class Melolo : MainAPI() {
                 val url = extractUrlFromVariant(vm) ?: continue
                 val def = asString(vm["definition"])
                 val height = asInt(vm["vheight"]) ?: asInt(vm["quality"]) ?: asInt(vm["height"])
+                    ?: def?.replace("p", "", ignoreCase = true)?.trim()?.toIntOrNull()
                 out.add(VideoVariant(url = url, definition = def, height = height))
             }
         }
@@ -507,7 +521,8 @@ class Melolo : MainAPI() {
                     val vm = asMap(v) ?: continue
                     val url = extractUrlFromVariant(vm) ?: continue
                     val def = asString(vm["definition"])
-                    val height = asInt(vm["vheight"]) ?: asInt(vm["height"])
+                    val height = asInt(vm["vheight"]) ?: asInt(vm["quality"]) ?: asInt(vm["height"])
+                        ?: def?.replace("p", "", ignoreCase = true)?.trim()?.toIntOrNull()
                     out.add(VideoVariant(url = url, definition = def, height = height))
                 }
             }
@@ -517,8 +532,10 @@ class Melolo : MainAPI() {
         if (out.isEmpty()) {
             val direct = extractUrlFromVariant(model)
             if (direct != null) {
-                val height = asInt(model["vheight"]) ?: asInt(model["height"])
-                out.add(VideoVariant(url = direct, definition = asString(model["definition"]), height = height))
+                val def = asString(model["definition"])
+                val height = asInt(model["vheight"]) ?: asInt(model["quality"]) ?: asInt(model["height"])
+                    ?: def?.replace("p", "", ignoreCase = true)?.trim()?.toIntOrNull()
+                out.add(VideoVariant(url = direct, definition = def, height = height))
             }
         }
 
