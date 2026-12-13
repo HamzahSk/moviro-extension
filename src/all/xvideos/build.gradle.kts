@@ -1,4 +1,4 @@
-version = 5
+version = 6
 
 cloudstream {
     description = "XVideos catalogue: newest, best of the month, tags, search and playback"

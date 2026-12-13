@@ -193,7 +193,7 @@ Test fixture:
 ## XVideos
 
 `xvideosextractor` berisi parser halaman publik xvideos.com, cookie jar, dan
-`XvideosSession`. Provider `src/all/XVideos` memakainya langsung; tidak ada
+`XvideosSession`. Provider `src/all/xvideos` memakainya langsung; tidak ada
 `ExtractorApi` yang perlu didaftarkan karena URL HLS/MP4 berasal dari halaman
 detail sendiri.
 
@@ -216,3 +216,11 @@ Test fixture:
 ```bash
 ./gradlew --no-daemon :lib:xvideosextractor:testDebugUnitTest
 ```
+
+XVideos catalogue items now expose optional `videoPreview` from explicit preview
+fields, independently of posters and full playback. The provider passes this via
+public `getVideoPreview()` / `getVideoPreviewHeaders()` getters on a delegating
+SearchResponse, matching Xhamster. Consumer applications must retain those values
+in their generic card/cache mapping. Paged search uses the official CloudStream
+API: page 2 maps to `/?k=<query>&p=1`, while straight home uses `/new/1`.
+See [the XVideos audit and verification limits](../docs/xvideos-catalogue.md).

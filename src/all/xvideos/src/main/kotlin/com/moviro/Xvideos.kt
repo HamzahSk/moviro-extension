@@ -7,6 +7,8 @@ import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.SearchResponse
+import com.lagradost.cloudstream3.SearchResponseList
+import com.lagradost.cloudstream3.newSearchResponseList
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.mainPageOf
@@ -18,6 +20,7 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.moviro.lib.core.extractorClient
+import com.moviro.lib.xvideosextractor.XvideosPreviewSearchResponse
 import com.moviro.lib.xvideosextractor.XvideosListingItem
 import com.moviro.lib.xvideosextractor.XvideosListingKind
 import com.moviro.lib.xvideosextractor.XvideosMode
@@ -115,20 +118,23 @@ class Xvideos(private val preferences: XvideosPreferences) : MainAPI() {
         )
     }
 
-    override suspend fun search(query: String): List<SearchResponse> {
-        if (query.isBlank()) return emptyList()
+    override suspend fun search(query: String): List<SearchResponse> = search(query, 1).items
+
+    override suspend fun search(query: String, page: Int): SearchResponseList {
+        require(page >= 1) { "XVideos search page must be positive" }
+        if (query.isBlank()) return newSearchResponseList(emptyList(), false)
         val session = prepared()
         val listing = try {
             session.listing(
                 XvideosListingKind.SEARCH,
-                1,
+                page,
                 preferences.mode,
                 query = query.trim(),
             )
         } finally {
             prefsSave(session)
         }
-        return listing.items.mapNotNull { it.toSearchResponse() }
+        return newSearchResponseList(listing.items.mapNotNull { it.toSearchResponse() }, listing.hasNext)
     }
 
     override suspend fun load(url: String): LoadResponse {
@@ -194,10 +200,13 @@ class Xvideos(private val preferences: XvideosPreferences) : MainAPI() {
 
     private fun XvideosListingItem.toSearchResponse(): SearchResponse? {
         if (title.isBlank() || url.isBlank()) return null
-        return newMovieSearchResponse(title, url, TvType.NSFW) {
+        val card = newMovieSearchResponse(title, url, TvType.NSFW) {
             this.posterUrl = thumbnail
             this.posterHeaders = mapOf("Referer" to "$mainUrl/")
         }
+        return videoPreview?.let {
+            XvideosPreviewSearchResponse(card, it, mapOf("Referer" to "$mainUrl/", "User-Agent" to USER_AGENT))
+        } ?: card
     }
 
     companion object {

@@ -251,4 +251,66 @@ class XvideosSessionTest {
         assertTrue(session.exportedCookies().contains("trans-token"))
         assertFalse(session.exportedCookies().contains("gay-token"))
     }
+    @Test
+    fun searchFetchesOnlyTheRequestedPageWithQueryModeCookiesAndExplicitHasNext() = runBlocking {
+        for (mode in XvideosMode.entries) {
+            val recorder = Recorder()
+            val http = client(recorder) { request ->
+                val fixture = if (request.url.queryParameter("p") == null) "search-next.html" else "search-terminal.html"
+                response(request, body = javaClass.getResource("/xvideos/$fixture")!!.readText())
+            }
+            val session = XvideosSession(http, mode, storedSession("fixture-token"), mode.takeIf { it.switchesOrientation })
+            val query = "fixture + & / café"
+            val first = session.listing(XvideosListingKind.SEARCH, 1, mode, query)
+            val second = session.listing(XvideosListingKind.SEARCH, 2, mode, query)
+            assertEquals(2, recorder.requests.size)
+            assertEquals(query, recorder.requests[0].url.queryParameter("k"))
+            assertEquals(query, recorder.requests[1].url.queryParameter("k"))
+            assertEquals(null, recorder.requests[0].url.queryParameter("p"))
+            assertEquals("1", recorder.requests[1].url.queryParameter("p"))
+            assertEquals("/", recorder.path(0))
+            assertEquals("/", recorder.path(1))
+            assertEquals("https://www.xvideos.com/?k=fixture%20%2B%20%26%20%2F%20caf%C3%A9&p=1", recorder.requests[1].url.toString())
+            assertTrue(recorder.requests.all { it.method == "GET" && it.header("Cookie") == "session_token=fixture-token" })
+            assertTrue(first.hasNext)
+            assertFalse(second.hasNext)
+            assertEquals(listOf("aaaa1111"), first.items.map { it.eid })
+            assertEquals(listOf("bbbb2222"), second.items.map { it.eid })
+            assertEquals(2, second.page)
+            assertEquals(mode, session.mode)
+            assertTrue(recorder.switchTargets().isEmpty())
+        }
+    }
+
+    @Test
+    fun paginationFailuresPropagateWithoutChangingModeOrCookies() = runBlocking {
+        for (body in listOf("failure", "<title>Just a moment...</title>", "")) {
+            val recorder = Recorder()
+            val http = client(recorder) { request -> response(request, code = if (body == "failure") 503 else 200, body = body) }
+            val session = XvideosSession(http, XvideosMode.GAY, storedSession("fixture-token"), XvideosMode.GAY)
+            assertTrue(runCatching { session.listing(XvideosListingKind.SEARCH, 2, XvideosMode.GAY, "fixture") }.isFailure)
+            assertEquals(1, recorder.requests.size)
+            assertEquals(XvideosMode.GAY, session.mode)
+            assertTrue(session.exportedCookies().contains("fixture-token"))
+        }
+    }
+
+    @Test
+    fun homeAndSectionPaginationPreservePreferenceAndSession() = runBlocking {
+        val recorder = Recorder()
+        val http = client(recorder) { request -> response(request, body = javaClass.getResource("/xvideos/search-terminal.html")!!.readText()) }
+        val session = XvideosSession(http, XvideosMode.GAY, storedSession("fixture-token"), XvideosMode.GAY)
+        for (mode in XvideosMode.entries) {
+            session.listing(XvideosListingKind.HOME, 1, mode)
+            val terminal = session.listing(XvideosListingKind.HOME, 2, mode)
+            assertFalse(terminal.hasNext)
+        }
+        session.listing(XvideosListingKind.TAG, 2, tag = "fixture tag")
+        session.listing(XvideosListingKind.BEST, 2, period = "2026-12")
+        assertEquals(listOf("/", "/new/1", "/gay", "/gay/1", "/tags/lesbian", "/tags/lesbian/1", "/trans", "/trans/1", "/tags/fixture-tag/1", "/best/2026-12/1"), recorder.requests.map { it.url.encodedPath })
+        assertTrue(recorder.requests.all { it.method == "GET" && it.header("Cookie") == "session_token=fixture-token" })
+        assertEquals(XvideosMode.GAY, session.mode)
+        assertEquals(XvideosMode.GAY, session.orientationMode)
+    }
+
 }

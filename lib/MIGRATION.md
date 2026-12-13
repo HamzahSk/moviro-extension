@@ -473,3 +473,23 @@ See `docs/catalogue-metadata.md` for observations and the still-missing upstream
 SearchResponse/builder/DTO/UI contract. Shared sanitized fixtures cover all
 three parser routes and toolkit recommendations. Only toolkit/tests/docs change;
 no provider runtime artifact or version changes in this recheck.
+
+## XVideos catalogue preview and paged search — 13 Desember 2026
+
+Audited clean `161982c`, toolkit parser/listing/related callers, active session,
+provider/preferences/plugin and all dependencies before editing. Only
+`src/all/xvideos` consumes `xvideosextractor`; provider version 5 → 6. HLS/MP4,
+signed query/variant handling, cookie/orientation and lesbian tag semantics stay
+intact. Preview is independent optional catalogue metadata from `data-pvv`,
+`data-video.previewVideo` or related `ipu`, never poster/sprite/trailer/playback.
+Chromium public DOM and actual HTTP 200 video/mp4 bytes (`ftyp`) verified data-pvv
+on home/search and ipu on related items. JSON previewVideo, WebM and relative URL
+variants remain fixture-only; unknown extensionless media stays absent.
+
+Provider uses official paged search with 0-based `p` and explicit next-page
+metadata, retaining legacy first-page search. Parser adds the toolkit's explicit
+active data-page successor fallback without count heuristics. Generic optional
+getVideoPreview/getVideoPreviewHeaders getters follow the Xhamster convention.
+Sibling `../Freepi-Agent` is absent, so application mapping/cache/cursor/UI and
+device playback cannot be verified. No existing compatibility route was removed.
+See [audit, live evidence and consumer requirements](../docs/xvideos-catalogue.md).

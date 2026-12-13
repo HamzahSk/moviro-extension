@@ -77,6 +77,16 @@ object XvideosParser {
         }
     }
 
+    /** Only explicit video-preview fields are candidates; poster/sprite fields never enter here.
+     * Unknown/extensionless formats remain absent until their media protocol is verified.
+     */
+    fun videoPreview(value: String?, base: String = SITE): String? {
+        val resolved = resolveUrl(value, base) ?: return null
+        val url = resolved.toHttpUrlOrNull() ?: return null
+        if (!url.encodedPath.lowercase().let { it.endsWith(".mp4") || it.endsWith(".webm") }) return null
+        return resolved
+    }
+
     fun absoluteVideoUrl(value: String?, base: String = SITE): String? {
         val resolved = resolveUrl(value, base) ?: return null
         val url = resolved.toHttpUrlOrNull() ?: return null
@@ -172,6 +182,8 @@ object XvideosParser {
             url = url,
             title = title,
             thumbnail = thumbnail,
+            videoPreview = videoPreview(attr(block, "data-pvv"), baseUrl)
+                ?: videoPreview(dataVideo?.get("previewVideo")?.takeIf { it.isTextual }?.asText(), baseUrl),
             duration = durationText?.takeIf { it.isNotBlank() },
             durationSeconds = parseDurationSeconds(durationText),
             views = parseCount(viewsText),
@@ -180,21 +192,27 @@ object XvideosParser {
     }
 
     fun parsePagination(html: String): XvideosPagination {
-        val container = Regex(
+        val containers = Regex(
             """<div\b[^>]*class="[^"]*\bpagination\b[^"]*"[^>]*>([\s\S]*?)</div>""",
             RegexOption.IGNORE_CASE,
-        ).find(html)?.groupValues?.get(1)
-        val scope = container ?: html
+        ).findAll(html).map { it.groupValues[1] }.toList()
+        val scope = if (containers.isEmpty()) html else containers.joinToString("\n")
 
         var activePage: Int? = null
         var activeFallback: Int? = null
         var totalPages: Int? = null
         var nextUrl: String? = null
+        val dataPages = mutableListOf<Triple<Int, Boolean, String?>>()
 
         for (match in ANCHOR.findAll(scope)) {
             val attrs = match.groupValues[1]
             val label = stripTags(match.groupValues[2])
             val classes = attr(attrs, "class").orEmpty()
+            val current = Regex("""\b(?:active|current)\b""", RegexOption.IGNORE_CASE).containsMatchIn(classes)
+            attr(attrs, "data-page")?.toIntOrNull()?.takeIf { it >= 0 }?.let {
+                dataPages += Triple(it, current, attr(attrs, "href")?.takeIf { href -> href.isNotBlank() && href != "#" }?.let { href -> resolveUrl(href, SITE) })
+                if (current) activePage = it + 1
+            }
             val numeric = label.toIntOrNull()
             if (numeric != null) {
                 activeFallback = activeFallback ?: 1
@@ -207,6 +225,10 @@ object XvideosParser {
             }
         }
 
+        if (nextUrl == null) {
+            val active = dataPages.firstOrNull { it.second }
+            if (active != null) nextUrl = dataPages.firstOrNull { it.first == active.first + 1 }?.third
+        }
         return XvideosPagination(
             page = activePage ?: activeFallback ?: 1,
             totalPages = totalPages,
@@ -349,6 +371,7 @@ object XvideosParser {
                 url = url,
                 title = title,
                 thumbnail = node.get("i")?.asText()?.let { resolveUrl(it, SITE) },
+                videoPreview = videoPreview(node.get("ipu")?.takeIf { it.isTextual }?.asText()),
                 duration = duration,
                 durationSeconds = parseDurationSeconds(duration),
                 views = parseCount(node.get("n")?.asText()),

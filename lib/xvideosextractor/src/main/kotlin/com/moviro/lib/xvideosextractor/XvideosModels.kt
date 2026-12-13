@@ -66,6 +66,7 @@ data class XvideosListingItem(
     val durationSeconds: Int?,
     val views: Long?,
     val uploader: String?,
+    val videoPreview: String? = null,
 )
 
 data class XvideosListing(

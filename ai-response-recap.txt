@@ -1,15 +1,18 @@
 Codex recovery result: success
 Attempts used: 1/5
 Resume turns: 0
-Session ID: 01a26cbc-b3b8-7740-a666-b6ad3f09443f
+Session ID: 01a26d92-4cb9-7411-ae35-4234184cb709
 Last status: completed
 
 Final Codex response:
-Task di `prompt.md` sudah ditindaklanjuti.
+Task selesai untuk seluruh jalur yang dapat diverifikasi.
 
-- Toolkit kini mengutamakan `trailerURL` sebagai kandidat preview dan menyaring gambar dari `previewThumbURL`. Thumbnail dan playback tetap terpisah.
-- Fixture dan regression test mencakup beranda, pencarian, serta rekomendasi.
-- Chromium mencapai halaman verifikasi usia pada ketiga jalur, sehingga media preview aktual belum bisa diverifikasi.
-- API terpasang tidak memiliki `SearchResponse.videoPreview`; pengiriman ke kartu aplikasi masih memerlukan perubahan API/model/DTO/UI. Rinciannya ada di [dokumentasi audit](docs/catalogue-metadata.md).
+- Preview opsional diteruskan ke kartu beranda, pencarian, dan rekomendasi melalui getter generik, terpisah dari poster/playback.
+- Pencarian mendukung pagination resmi: halaman 2 memakai `p=1`; beranda tetap `/new/1`. Mode, cookie, dan lesbian melalui tag dipertahankan.
+- Chromium memverifikasi preview `data-pvv` dan rekomendasi `ipu`: `200 video/mp4` dengan signature `ftyp`.
+- Versi XVideos naik **5 → 6**.
+- **28 test lulus**, build provider dan build penuh lulus. `plugins.json` valid berisi 130 provider; `git diff --check` bersih.
 
-Verifikasi lulus: 2 test JavaScript, 36 test Kotlin, build penuh `make makePluginsJson`, dan `git diff --check`. Build menghasilkan 130 `.cs3` serta metadata 130 provider.
+`../Freepi-Agent` tidak tersedia, sehingga mapping/cache/UI aplikasi dan playback perangkat belum terverifikasi. Hover browser juga belum memicu preview.
+
+Detail bukti dan batasan: [xvideos-catalogue.md](/home/runner/work/moviro-extension/moviro-extension/docs/xvideos-catalogue.md). Tidak ada commit atau perubahan workflow/prompt.
