@@ -54,10 +54,23 @@ jobs:
         env:
           GRADLE_TASKS: ${{ steps.plan.outputs.gradle_tasks }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           chmod +x gradlew
           # The selector emits only validated Gradle task paths for changed modules.
-          ./gradlew --no-daemon $GRADLE_TASKS
+          if ./gradlew --no-daemon $GRADLE_TASKS 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then
+            exit 0
+          fi
+
+          echo "::group::Gradle failure details"
+          grep -E '(^e: |^error:|^FAILURE:|^\* What went wrong:|^Execution failed for task|^Could not (resolve|find)|Unresolved reference|Compilation error)' \
+            "$RUNNER_TEMP/gradle-build.log" | tail -n 20 | while IFS= read -r line; do
+              line=${line//'%'/'%25'}
+              line=${line//$'\r'/'%0D'}
+              line=${line//$'\n'/'%0A'}
+              echo "::error::$line"
+            done
+          echo "::endgroup::"
+          exit 1
 
       - name: Set up Node.js
         if: steps.plan.outputs.run_js == 'true'
