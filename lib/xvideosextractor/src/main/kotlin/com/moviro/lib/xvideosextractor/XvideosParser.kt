@@ -83,7 +83,17 @@ object XvideosParser {
     fun videoPreview(value: String?, base: String = SITE): String? {
         val resolved = resolveUrl(value, base) ?: return null
         val url = resolved.toHttpUrlOrNull() ?: return null
+        if (url.username.isNotEmpty() || url.password.isNotEmpty()) return null
         if (!url.encodedPath.lowercase().let { it.endsWith(".mp4") || it.endsWith(".webm") }) return null
+        return resolved
+    }
+
+    /** Listing pagination must stay on the public site, never follow an arbitrary card URL. */
+    private fun listingPageUrl(value: String?, base: String = SITE): String? {
+        val resolved = resolveUrl(value, base) ?: return null
+        val url = resolved.toHttpUrlOrNull() ?: return null
+        if (url.username.isNotEmpty() || url.password.isNotEmpty()) return null
+        if (url.host != "xvideos.com" && !url.host.endsWith(".xvideos.com")) return null
         return resolved
     }
 
@@ -210,7 +220,8 @@ object XvideosParser {
             val classes = attr(attrs, "class").orEmpty()
             val current = Regex("""\b(?:active|current)\b""", RegexOption.IGNORE_CASE).containsMatchIn(classes)
             attr(attrs, "data-page")?.toIntOrNull()?.takeIf { it >= 0 }?.let {
-                dataPages += Triple(it, current, attr(attrs, "href")?.takeIf { href -> href.isNotBlank() && href != "#" }?.let { href -> resolveUrl(href, SITE) })
+                dataPages += Triple(it, current, attr(attrs, "href")?.takeIf { href -> href.isNotBlank() && href != "#" }?.let { href -> listingPageUrl(href) })
+                totalPages = maxOf(totalPages ?: 0, it + 1)
                 if (current) activePage = it + 1
             }
             val numeric = label.toIntOrNull()
@@ -221,7 +232,7 @@ object XvideosParser {
             }
             if (Regex("""\bnext-page\b""", RegexOption.IGNORE_CASE).containsMatchIn(classes)) {
                 val href = attr(attrs, "href")?.takeIf { it.isNotBlank() && it != "#" }
-                nextUrl = href?.let { resolveUrl(it, SITE) }
+                nextUrl = href?.let { listingPageUrl(it) }
             }
         }
 

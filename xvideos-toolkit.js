@@ -261,6 +261,23 @@ function isMediaHost(value) {
    }
 }
 
+/**
+ * A catalogue preview is distinct from posters, sprites and player streams.
+ * Only explicit preview fields are passed here; require a usable video-shaped
+ * HTTP URL while retaining signed query parameters exactly as supplied.
+ */
+export function videoPreviewUrl(value, base = SITE_URL) {
+   if (typeof value !== 'string' || !value.trim()) return null;
+   try {
+      const url = new URL(decodeEntities(value.trim()), base);
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+      if (!/\.(?:mp4|webm)$/i.test(url.pathname)) return null;
+      return url.href;
+   } catch {
+      return null;
+   }
+}
+
 /** Baca array/objek JSON mulai dari posisi tertentu tanpa terpengaruh string. */
 function readJsonValue(text, start) {
    let depth = 0;
@@ -349,7 +366,7 @@ export function parseThumbBlocks(html) {
    return blocks;
 }
 
-function parseThumbBlock(block) {
+function parseThumbBlock(block, baseUrl = SITE_URL) {
    const head = block.slice(0, block.indexOf('>') + 1);
    const dataMatch = block.match(/data-video='([\s\S]*?)'/);
    let data = {};
@@ -422,8 +439,8 @@ function parseThumbBlock(block) {
       (block.match(/data-src-avif="([^"]+)"/i) || [])[1] ||
       null;
    const preview =
-      (block.match(/data-pvv="([^"]+)"/i) || [])[1] ||
-      (typeof data.previewVideo === 'string' ? data.previewVideo : null);
+      videoPreviewUrl((block.match(/data-pvv="([^"]+)"/i) || [])[1] || null, baseUrl) ||
+      videoPreviewUrl(typeof data.previewVideo === 'string' ? data.previewVideo : null, baseUrl);
 
    return {
       id: numericId ? Number(numericId) : null,
@@ -454,7 +471,7 @@ export function parseListing(html, options = {}) {
    const videos = [];
    const seen = new Set();
    for (const block of parseThumbBlocks(source)) {
-      const item = parseThumbBlock(block);
+      const item = parseThumbBlock(block, options.url ?? SITE_URL);
       if (!item || seen.has(item.eid)) continue;
       seen.add(item.eid);
       videos.push(item);
@@ -621,7 +638,7 @@ export function parseRelated(html) {
       duration_seconds: parseDurationSeconds(item.d),
       thumbnail: item.i || null,
       thumbnail_avif: item.ia || null,
-      preview: item.ipu || null,
+      preview: videoPreviewUrl(item.ipu),
       mozaique: item.mu || null,
       rating: item.r || null,
       views: parseCount(item.n),

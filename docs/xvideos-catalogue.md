@@ -7,7 +7,7 @@ module, root `xvideos-toolkit.js`, all four library files and three existing tes
 suites, provider/plugin/preferences and dependency call sites. The actual provider
 path is `src/all/xvideos`, not the capitalized path in the task. Only this provider
 depends on `:lib:xvideosextractor` (which depends on `core`); no other provider
-artifact changes. Its actual version advances **5 → 6**.
+artifact changes. In this follow-up its actual version advances **6 → 7**.
 
 Playback remains page-owned HLS master plus relative/signed variants, MP4 high
 360p/low 240p, independent Referer/User-Agent, without leaking site cookies to CDN.
@@ -20,13 +20,14 @@ No extractor was replaced and no toolkit code was installed as runtime tooling.
 Toolkit `parseThumbBlock` reads `data-pvv`, then `data-video.previewVideo`;
 `parseListing` is called by session `listing`, which is called by home/search/tag/
 best and CLI/dispatcher. `parseRelated` reads `video_related[].ipu` from the video
-parser/session video route and recommendation action. Toolkit exposes these raw
-fields without validating media; `i`/`ia` are posters and `mu` is mosaic metadata.
-Player `setThumbSlide*`, `setVideoHLS`, `setVideoUrlHigh/Low` are separate contracts.
-Kotlin now carries optional `videoPreview` from explicit preview fields only,
-resolves relative/protocol-relative URLs, preserves encoded/signed query strings,
-and rejects image/sprite fields, non-HTTP schemes and unverified extensionless
-formats. Absence remains null. No per-card detail requests are added.
+parser/session video route and recommendation action. The 14 Dec re-audit aligned
+the toolkit with Kotlin: validate explicit preview candidates as HTTP(S) URLs with
+`.mp4`/`.webm` paths, then use the JSON candidate if the HTML candidate is an image
+or otherwise invalid. Related `ipu` follows the same rule. `i`/`ia` are posters
+and `mu` is mosaic metadata. Player `setThumbSlide*`, `setVideoHLS`, and
+`setVideoUrlHigh/Low` remain separate contracts. Both implementations preserve
+signed queries and relative/protocol-relative candidates; unknown formats and
+non-video image/sprite values remain null. No per-card detail requests are added.
 
 Public Chromium inspection using the system `/usr/bin/chromium` and a temporary
 Python Playwright harness (outside the repository) reached HTTP 200 home, search,
@@ -112,3 +113,38 @@ sanitized; they do not establish live availability or device playback.
   130 root `.cs3` packages and a valid array of 130 provider entries whose
   internalName set exactly matches active provider modules; XVideos version 6.
 - Final `git diff --check` passed. No commits, workflow or prompt changes.
+
+## Follow-up re-audit (14 Dec 2026)
+
+The active checkout was clean at the task start. Rechecked `AGENTS.md`, the root
+JS toolkit, active provider, extractor/session, fixtures, call sites and the
+existing catalogue audit. The toolkit had been returning arbitrary `data-pvv`,
+`previewVideo`, and recommendation `ipu` strings without validation; the Kotlin
+parser already rejected image/sprite-like and unverified formats. The toolkit
+now validates only explicit candidates, rejects non-HTTP(S), credential-bearing,
+image and extensionless values, preserves signed query encoding, and falls back
+to `previewVideo` when `data-pvv` is present but invalid. Kotlin also rejects
+credential-bearing preview URLs and ignores off-site pagination links. Pagination
+indexes remain toolkit-equivalent: straight home `/new/<page-1>`, mode/tag/best
+path suffixes, and search `p=<page-1>`. Provider search continues requesting one
+specific page and uses explicit pagination links, not result count.
+
+Offline `node --test tests/xvideos-toolkit-preview.test.mjs` exercises listing,
+recommendation preview extraction, poster separation and validation. Kotlin tests
+were updated for URL credential and off-site next-link cases. This environment
+has no `java`, JDK directory, or Chromium executable, so Gradle tests/full build
+and fresh live-page/network verification could not run locally. The new hosted
+verification workflow ran for PR #4 and passed the selected XVideos library test,
+provider build, and offline Node tests. The earlier Dec 13 live observations above
+remain historical evidence, not a fresh validation of this follow-up. The adjacent `../Freepi-Agent` checkout is absent; app mapper,
+cache, preview UI, and device playback cannot be independently confirmed in this
+workspace. Parser/provider getters are implemented, but display in Moviro should
+not be claimed from this repository alone.
+
+The new `.github/workflows/verify.yml` runs for pull requests to `main`, branch
+pushes, and manual dispatch. Its selector builds only changed providers plus
+providers that transitively depend on changed libraries, runs tests for changed
+library modules, and switches to `make makePluginsJson` when root Gradle config
+or a module declaration is changed/deleted. Changes to the JS toolkits or `.mjs`
+tests also run the offline Node test suite. The release workflow `build.yml` is
+untouched.

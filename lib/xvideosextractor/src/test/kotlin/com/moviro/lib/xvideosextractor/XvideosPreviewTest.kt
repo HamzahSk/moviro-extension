@@ -36,6 +36,15 @@ class XvideosPreviewTest {
         }
     }
 
+    @Test fun previewsRejectCredentialsAndPaginationRejectsOffSiteNextLinks() {
+        assertNull(XvideosParser.videoPreview("https://user:secret@media.example/clip.mp4"))
+        val external = XvideosParser.parsePagination(
+            """<div class="pagination"><a class="active" href="/">1</a><a class="next-page" href="https://outside.example/?k=x&amp;p=1">Next</a></div>""",
+        )
+        assertFalse(external.hasNext)
+        assertNull(external.nextPageUrl)
+    }
+
     @Test fun explicitDataPagePaginationNeedsAnActivePageAndAnAdjacentSuccessor() {
         val html = """<div class="pagination"><a class="current" data-page="1" href="/?k=fixture&p=1">Current</a><a data-page="2" href="/?k=fixture&amp;p=2">More</a></div>"""
         val next = XvideosParser.parsePagination(html)
