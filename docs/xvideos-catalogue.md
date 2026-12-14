@@ -133,9 +133,10 @@ Offline `node --test tests/xvideos-toolkit-preview.test.mjs` exercises listing,
 recommendation preview extraction, poster separation and validation. Kotlin tests
 were updated for URL credential and off-site next-link cases. This environment
 has no `java`, JDK directory, or Chromium executable, so Gradle tests/full build
-and fresh live-page/network verification could not run here. The earlier Dec 13
-live observations above remain historical evidence, not a fresh validation of
-this follow-up. The adjacent `../Freepi-Agent` checkout is absent; app mapper,
+and fresh live-page/network verification could not run locally. The new hosted
+verification workflow ran for PR #4 and passed the selected XVideos library test,
+provider build, and offline Node tests. The earlier Dec 13 live observations above
+remain historical evidence, not a fresh validation of this follow-up. The adjacent `../Freepi-Agent` checkout is absent; app mapper,
 cache, preview UI, and device playback cannot be independently confirmed in this
 workspace. Parser/provider getters are implemented, but display in Moviro should
 not be claimed from this repository alone.
