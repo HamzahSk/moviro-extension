@@ -1,0 +1,74 @@
+name: Verify changed modules
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches-ignore: [main, builds]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build and test affected code
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select affected Gradle modules
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 .github/scripts/changed-gradle-tasks.py "${BASE_SHA:-origin/main}"
+
+      - name: Set up JDK 17
+        if: steps.plan.outputs.run_gradle == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Set up Android SDK
+        if: steps.plan.outputs.run_gradle == 'true'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Set up Gradle
+        if: steps.plan.outputs.run_gradle == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test selected modules
+        if: steps.plan.outputs.run_gradle == 'true'
+        env:
+          GRADLE_TASKS: ${{ steps.plan.outputs.gradle_tasks }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          # The selector emits only validated Gradle task paths for changed modules.
+          ./gradlew --no-daemon $GRADLE_TASKS
+
+      - name: Set up Node.js
+        if: steps.plan.outputs.run_js == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run offline toolkit/parser tests
+        if: steps.plan.outputs.run_js == 'true'
+        run: node --test tests/*.mjs
+
+      - name: Report skipped build
+        if: steps.plan.outputs.run_gradle != 'true'
+        run: echo 'No Gradle source or module changes detected; Gradle build skipped.'
