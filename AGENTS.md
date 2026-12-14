@@ -45,8 +45,8 @@ Aturan penamaan:
 Modul yang ada:
 
 ```
-src/all/ : BilibiliTV, JustPlay, Movy, MultiMovies, NetNaija, NetNaijaBox, Play4U, TheMoviesFlix, TorrentsV1, XVideos
-src/ar/ : 5TV, Aflaam, Akwam, AlooyTV, AnimePhoenix, AnimeRift, AnimeWitcher, Anime3rb, Anime4up, Animerco, ArabicToons, Asia2TV, Bristege, Carateen, Cartoony, Cee, CimaClub, Cimalight, Cimatn, Cinemana, CleanWatch, ConanAraby, DimaToon, EgyBest, EgyWatch, EgyDead, Elif, FaselHDX, Krmzy, LarozaTV, LodyNet, MyCima, OscarTV, PGMED, Qeseh, QFilm, ShahidWBas, Shahid4U, StarDima, SyriaLive, TopCima, TukTukCima, TuniflexBlog, Tuniflix, TVGarden, Viu, Vodu, WeCima, WitAnime, YacineTV, YouTube
+src/all/ : BilibiliTV, JustPlay, Movy, MultiMovies, NetNaija, NetNaijaBox, Play4U, TheMoviesFlix, TorrentsV1, XVideos, YouTube
+src/ar/ : 5TV, Aflaam, Akwam, AlooyTV, AnimePhoenix, AnimeRift, AnimeWitcher, Anime3rb, Anime4up, Animerco, ArabicToons, Asia2TV, Bristege, Carateen, Cartoony, Cee, CimaClub, Cimalight, Cimatn, Cinemana, CleanWatch, ConanAraby, DimaToon, EgyBest, EgyWatch, EgyDead, Elif, FaselHDX, Krmzy, LarozaTV, LodyNet, MyCima, OscarTV, PGMED, Qeseh, QFilm, ShahidWBas, Shahid4U, StarDima, SyriaLive, TopCima, TukTukCima, TuniflexBlog, Tuniflix, TVGarden, Viu, Vodu, WeCima, WitAnime, YacineTV
 src/bn/ : BanglaPlex, BDIXBDIPTV, BDIXCircleFTP, BDIXCloudTV, BDIXDflix, BDIXDhakaFlix, BDIXRoarZone, CineDoze, EMWBD, MLSBD
 src/en/ : AniChan, AniHosts, AniKotoAnime, AniLight, AniPM, AniSuge, AniWaves, Anidap, ANV, ArrowTV, DamiTV, GoTaku, Hanime, Kdesa, LiveTV, MoviPK, Nepu, NineAnime, RaghavAnime, ReAnime, ReplayMatch, TwoDHive, VegaMovies, XAnime
 src/hi/ : 9KMovies, AnimeWorldIndia, EliteStreams, HDHub4U, HiCine, LiveTGTV, MP4Moviez, RareAnimesIndia, Toonix

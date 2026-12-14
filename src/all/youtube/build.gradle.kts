@@ -1,9 +1,9 @@
-version = 4
+version = 5
 
 cloudstream {
-    description = ""
+    description = "Global YouTube catalogue with playlists, Shorts and configurable feeds"
     authors = listOf("RockyRec")
-    language = "ar"
+    language = "all"
 
     status = 3
 

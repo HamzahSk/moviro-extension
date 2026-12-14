@@ -181,7 +181,7 @@ AGENTS, prompt, atau workflow rilis.
 | `source/Wecima` | `src/ar/WeCima` | Baru, versi 2; katalog, season/episode, AJAX dan dispatcher. |
 | `source/Witanime` | `src/ar/WitAnime` | Baru, versi 2; sesi engine/cookie, gate/token server, MEGA dan host tambahan. |
 | `source/Yacintv` | `src/ar/YacineTV` | Baru, versi 2; Firebase/public installation, settings dan API channel. |
-| `source/Youtube` | `src/ar/YouTube` | Baru, versi 2; katalog, playlist/Shorts, pagination, settings dan preferensi asal; playback memakai YouTube bersama dengan HLS/DASH/audio/subtitle. |
+| `source/Youtube` | `src/all/youtube` | Dipindah dari `src/ar/youtube`, versi 5; katalog global, playlist/Shorts, pagination, settings berpalet baru dan preferensi asal; playback memakai YouTube bersama dengan HLS/DASH/audio/subtitle. |
 | `source/cinemana` | `src/ar/Cinemana` | Baru, versi 2; katalog/aktor/season, dynamic host cache, preferensi dan transcoddedFiles. |
 | `source/dima-toon` | `src/ar/DimaToon` | Baru, versi 2; katalog, template/load-more, episode dan player. |
 | `source/eseek` | `src/ar/Qeseh` | Baru, versi 2; katalog drama, payload server dan Dailymotion. |

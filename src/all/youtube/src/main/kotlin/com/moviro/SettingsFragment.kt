@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -46,13 +47,37 @@ data class CustomSection(
     @JsonProperty("isEnabled") var isEnabled: Boolean = true
 )
 
+/** A coordinated ink, violet and mint palette for the YouTube source settings. */
+private object YoutubeSettingsPalette {
+    val background = Color.parseColor("#0D1018")
+    val surface = Color.parseColor("#171B27")
+    val surfaceRaised = Color.parseColor("#202638")
+    val primary = Color.parseColor("#A78BFA")
+    val primaryDeep = Color.parseColor("#7656D6")
+    val secondary = Color.parseColor("#5EEAD4")
+    val text = Color.parseColor("#F5F3FF")
+    val secondaryText = Color.parseColor("#AAA8B9")
+    val muted = Color.parseColor("#777589")
+    val danger = Color.parseColor("#FF7088")
+}
+
 class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : BottomSheetDialogFragment() {
+
+    private var preferencesContainerId: Int = View.NO_ID
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState) as BottomSheetDialog
         dialog.setOnShowListener {
             val bottomSheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
             bottomSheet?.let { sheet ->
+                val density = resources.displayMetrics.density
+                sheet.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(YoutubeSettingsPalette.background)
+                    cornerRadii = floatArrayOf(
+                        26f * density, 26f * density, 26f * density, 26f * density,
+                        0f, 0f, 0f, 0f,
+                    )
+                }
                 val behavior = BottomSheetBehavior.from(sheet)
                 behavior.state = BottomSheetBehavior.STATE_EXPANDED
                 behavior.skipCollapsed = true
@@ -62,15 +87,82 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        return FragmentContainerView(requireContext()).apply {
-            id = View.generateViewId()
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        val ctx = requireContext()
+        val density = resources.displayMetrics.density
+        fun Int.dp() = (this * density).toInt()
+
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(YoutubeSettingsPalette.background)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
         }
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(22.dp(), 18.dp(), 22.dp(), 18.dp())
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(YoutubeSettingsPalette.primaryDeep, YoutubeSettingsPalette.primary),
+            ).apply { cornerRadius = 22f * density }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins(16.dp(), 14.dp(), 16.dp(), 12.dp()) }
+        }
+        val playMark = TextView(ctx).apply {
+            text = "▶"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, Typeface.BOLD)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.argb(42, 255, 255, 255))
+                cornerRadius = 15f * density
+            }
+            layoutParams = LinearLayout.LayoutParams(48.dp(), 48.dp).apply { marginEnd = 14.dp() }
+        }
+        val heading = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(TextView(ctx).apply {
+            text = "YouTube"
+            textSize = 21f
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        heading.addView(TextView(ctx).apply {
+            text = "HOME  ·  ACCOUNT  ·  PLAYBACK"
+            textSize = 10f
+            letterSpacing = 0.08f
+            setTextColor(Color.parseColor("#E7DEFF"))
+            setPadding(0, 3.dp(), 0, 0)
+        })
+        header.addView(playMark)
+        header.addView(heading)
+        root.addView(header)
+        root.addView(View(ctx).apply {
+            setBackgroundColor(Color.parseColor("#2A3041"))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1.dp())
+        })
+
+        val content = FragmentContainerView(ctx).apply {
+            id = View.generateViewId()
+            preferencesContainerId = id
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            )
+        }
+        root.addView(content)
+        return root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
         childFragmentManager.beginTransaction()
-            .replace(view.id, PrefsFragment(sharedPref))
+            .replace(preferencesContainerId, PrefsFragment(sharedPref))
             .commit()
     }
 
@@ -100,6 +192,27 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
         private lateinit var homeCategory: PreferenceCategory
         private lateinit var manageChannelsPref: Preference
         private lateinit var trendingPref: SwitchPreferenceCompat
+
+        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+            super.onViewCreated(view, savedInstanceState)
+            view.setBackgroundColor(YoutubeSettingsPalette.background)
+            view.findViewById<RecyclerView>(androidx.preference.R.id.recycler_view)?.apply {
+                setBackgroundColor(YoutubeSettingsPalette.background)
+                clipToPadding = false
+                val density = resources.displayMetrics.density
+                setPadding(0, (4 * density).toInt(), 0, (12 * density).toInt())
+                addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                    override fun onChildViewAttachedToWindow(child: View) {
+                        child.findViewById<TextView>(android.R.id.title)
+                            ?.setTextColor(YoutubeSettingsPalette.text)
+                        child.findViewById<TextView>(android.R.id.summary)
+                            ?.setTextColor(YoutubeSettingsPalette.secondaryText)
+                    }
+
+                    override fun onChildViewDetachedFromWindow(child: View) = Unit
+                })
+            }
+        }
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             val ctx = requireContext()
@@ -292,29 +405,38 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
             savedInstanceState: Bundle?
         ): View {
             val ctx = requireContext()
+            val density = resources.displayMetrics.density
+            fun Int.dp() = (this * density).toInt()
             loadSections()
 
             val root = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.parseColor("#121212"))
+                setBackgroundColor(YoutubeSettingsPalette.background)
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             }
 
             val toolbar = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setBackgroundColor(Color.parseColor("#1E1E1E"))
-                setPadding(30, 30, 30, 30)
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(YoutubeSettingsPalette.primaryDeep, YoutubeSettingsPalette.primary),
+                ).apply { cornerRadius = 22f * density }
+                setPadding(18.dp(), 16.dp(), 18.dp(), 16.dp())
                 gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { setMargins(14.dp(), 14.dp(), 14.dp(), 6.dp()) }
             }
 
             val backBtn = ImageView(ctx).apply {
-                setImageDrawable(createSvgIcon("M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z", "#FFFFFF"))
+                setImageDrawable(createSvgIcon("M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z", "#F5F3FF"))
                 val outValue = android.util.TypedValue()
                 ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, outValue, true)
                 setBackgroundResource(outValue.resourceId)
-                setPadding(15, 15, 15, 15)
-                layoutParams = LinearLayout.LayoutParams(90, 90).apply {
-                    setMargins(0, 0, 30, 0)
+                setPadding(12.dp(), 12.dp(), 12.dp(), 12.dp())
+                layoutParams = LinearLayout.LayoutParams(42.dp(), 42.dp()).apply {
+                    marginEnd = 12.dp()
                 }
 
                 setOnClickListener { dismiss() }
@@ -323,7 +445,7 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
             val titleView = TextView(ctx).apply {
                 text = Loc.getString(sharedPref, "manage_channels")
                 textSize = 18f
-                setTextColor(Color.WHITE)
+                setTextColor(YoutubeSettingsPalette.text)
                 setTypeface(null, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f)
             }
@@ -334,9 +456,14 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
             val addBtn = Button(ctx).apply {
                 text = Loc.getString(sharedPref, "add_channel_btn")
                 setTextColor(Color.WHITE)
-                setBackgroundColor(Color.parseColor("#E53935"))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    setMargins(30, 30, 30, 15)
+                setTypeface(typeface, Typeface.BOLD)
+                stateListAnimator = null
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(YoutubeSettingsPalette.primaryDeep)
+                    cornerRadius = 15f * density
+                }
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 48.dp()).apply {
+                    setMargins(18.dp(), 14.dp(), 18.dp(), 8.dp())
                 }
                 setOnClickListener { showAddEditDialog(null, -1) }
             }
@@ -344,6 +471,9 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
             recyclerView = RecyclerView(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f)
                 layoutManager = LinearLayoutManager(ctx)
+                clipToPadding = false
+                setPadding(0, 0, 0, 12.dp())
+                setBackgroundColor(YoutubeSettingsPalette.background)
             }
 
             adapter = CustomSectionsAdapter()
@@ -399,19 +529,27 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
 
         private fun showAddEditDialog(existingItem: CustomSection?, index: Int) {
             val ctx = requireContext()
+            val density = resources.displayMetrics.density
+            fun Int.dp() = (this * density).toInt()
             val layout = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(40, 40, 40, 40)
+                setPadding(20.dp(), 18.dp(), 20.dp(), 6.dp())
             }
 
             fun createInput(hintText: String, prefill: String): EditText {
                 return EditText(ctx).apply {
                     hint = hintText
                     setText(prefill)
-                    setTextColor(Color.WHITE)
-                    setHintTextColor(Color.GRAY)
+                    setTextColor(YoutubeSettingsPalette.text)
+                    setHintTextColor(YoutubeSettingsPalette.muted)
+                    setPadding(14.dp(), 12.dp(), 14.dp(), 12.dp())
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(YoutubeSettingsPalette.surfaceRaised)
+                        setStroke(1.dp().coerceAtLeast(1), Color.parseColor("#394258"))
+                        cornerRadius = 13f * density
+                    }
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        setMargins(0, 0, 0, 20)
+                        setMargins(0, 0, 0, 12.dp())
                     }
                 }
             }
@@ -467,7 +605,7 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
 
             val dialogTitle = if (existingItem == null) Loc.getString(sharedPref, "add_new") else Loc.getString(sharedPref, "edit_item")
 
-            MaterialAlertDialogBuilder(ctx)
+            val editDialog = MaterialAlertDialogBuilder(ctx)
                 .setTitle(dialogTitle)
                 .setView(layout)
                 .setPositiveButton(Loc.getString(sharedPref, "save")) { _, _ ->
@@ -491,7 +629,12 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
                     adapter.notifyDataSetChanged()
                 }
                 .setNegativeButton(Loc.getString(sharedPref, "cancel"), null)
-                .show()
+                .create()
+            editDialog.setOnShowListener {
+                editDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(YoutubeSettingsPalette.secondary)
+                editDialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(YoutubeSettingsPalette.secondaryText)
+            }
+            editDialog.show()
         }
 
         inner class CustomSectionsAdapter : RecyclerView.Adapter<CustomSectionsAdapter.ViewHolder>() {
@@ -507,25 +650,28 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
 
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
                 val ctx = parent.context
+                val density = ctx.resources.displayMetrics.density
+                fun Int.dp() = (this * density).toInt()
                 val card = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        setMargins(20, 15, 20, 15)
+                        setMargins(16.dp(), 7.dp(), 16.dp(), 7.dp())
                     }
                     background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(Color.parseColor("#1E1E1E"))
-                        cornerRadius = 16f
+                        setColor(YoutubeSettingsPalette.surface)
+                        setStroke(1.dp().coerceAtLeast(1), Color.parseColor("#30384D"))
+                        cornerRadius = 18f * density
                     }
-                    setPadding(20, 30, 20, 30)
+                    setPadding(10.dp(), 12.dp(), 10.dp(), 12.dp())
                 }
 
                 val dragHandle = TextView(ctx).apply {
                     text = "☰"
                     tag = "dragHandle"
-                    textSize = 26f
-                    setTextColor(Color.GRAY)
-                    setPadding(10, 10, 30, 10)
+                    textSize = 20f
+                    setTextColor(YoutubeSettingsPalette.muted)
+                    setPadding(6.dp(), 8.dp(), 12.dp(), 8.dp())
                 }
 
                 val textLayout = LinearLayout(ctx).apply {
@@ -535,15 +681,15 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
 
                 val nameTxt = TextView(ctx).apply {
                     tag = "nameTxt"
-                    setTextColor(Color.WHITE)
-                    textSize = 16f
+                    setTextColor(YoutubeSettingsPalette.text)
+                    textSize = 15f
                     setTypeface(null, Typeface.BOLD)
                 }
 
                 val urlTxt = TextView(ctx).apply {
                     tag = "urlTxt"
-                    setTextColor(Color.parseColor("#90CAF9"))
-                    textSize = 12f
+                    setTextColor(YoutubeSettingsPalette.secondary)
+                    textSize = 11.5f
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 }
@@ -559,22 +705,30 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
                 val enableSwitch = SwitchCompat(ctx).apply {
                     tag = "enableSwitch"
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        setMargins(10, 0, 20, 0)
+                        setMargins(4.dp(), 0, 8.dp(), 0)
                     }
+                    thumbTintList = ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                        intArrayOf(YoutubeSettingsPalette.primary, YoutubeSettingsPalette.muted),
+                    )
+                    trackTintList = ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                        intArrayOf(Color.parseColor("#6C5A9E"), Color.parseColor("#45495A")),
+                    )
                 }
 
                 val editBtn = ImageView(ctx).apply {
                     tag = "editBtn"
-                    setImageDrawable(createSvgIcon("M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z", "#0078FF"))
-                    setPadding(15, 15, 15, 15)
-                    layoutParams = LinearLayout.LayoutParams(130, 130)
+                    setImageDrawable(createSvgIcon("M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z", "#5EEAD4"))
+                    setPadding(9.dp(), 9.dp(), 9.dp(), 9.dp())
+                    layoutParams = LinearLayout.LayoutParams(38.dp(), 38.dp())
                 }
 
                 val deleteBtn = ImageView(ctx).apply {
                     tag = "deleteBtn"
-                    setImageDrawable(createSvgIcon("M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6V19zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z", "#0078FF"))
-                    setPadding(15, 15, 10, 15)
-                    layoutParams = LinearLayout.LayoutParams(130, 130)
+                    setImageDrawable(createSvgIcon("M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6V19zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z", "#FF7088"))
+                    setPadding(8.dp(), 8.dp(), 8.dp(), 8.dp())
+                    layoutParams = LinearLayout.LayoutParams(38.dp(), 38.dp())
                 }
 
                 actionsLayout.addView(enableSwitch)
@@ -598,12 +752,16 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
                 holder.enableSwitch.setOnCheckedChangeListener(null)
                 holder.enableSwitch.isChecked = section.isEnabled
 
-                if (section.isEnabled) holder.nameTxt.setTextColor(Color.WHITE) else holder.nameTxt.setTextColor(Color.GRAY)
+                holder.nameTxt.setTextColor(
+                    if (section.isEnabled) YoutubeSettingsPalette.text else YoutubeSettingsPalette.muted,
+                )
 
                 holder.enableSwitch.setOnCheckedChangeListener { _, isChecked ->
                     section.isEnabled = isChecked
                     saveSections()
-                    if (isChecked) holder.nameTxt.setTextColor(Color.WHITE) else holder.nameTxt.setTextColor(Color.GRAY)
+                    holder.nameTxt.setTextColor(
+                        if (isChecked) YoutubeSettingsPalette.text else YoutubeSettingsPalette.muted,
+                    )
                 }
 
                 holder.editBtn.setOnClickListener {
@@ -639,22 +797,26 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
 
         override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
             val ctx = requireContext()
+            val density = resources.displayMetrics.density
+            fun Int.dp() = (this * density).toInt()
 
             val root = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                setBackgroundColor(Color.WHITE)
+                setBackgroundColor(YoutubeSettingsPalette.background)
             }
 
             val toolbar = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(16, 16, 16, 16)
-                setBackgroundColor(Color.parseColor("#EEEEEE"))
+                setPadding(10.dp(), 10.dp(), 10.dp(), 10.dp())
+                setBackgroundColor(YoutubeSettingsPalette.surface)
                 gravity = Gravity.CENTER_VERTICAL
             }
 
             val closeBtn = Button(ctx).apply {
                 text = Loc.getString(sharedPref, "close")
+                setTextColor(YoutubeSettingsPalette.secondary)
+                stateListAnimator = null
                 setOnClickListener { dismiss() }
             }
 
@@ -662,14 +824,19 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
                 text = Loc.getString(sharedPref, "browse_youtube")
                 textSize = 18f
                 gravity = Gravity.CENTER
-                setTextColor(Color.BLACK)
+                setTextColor(YoutubeSettingsPalette.text)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f)
             }
 
             val saveBtn = Button(ctx).apply {
                 text = Loc.getString(sharedPref, "save")
-                setTextColor(Color.WHITE)
-                setBackgroundColor(Color.parseColor("#FF0000"))
+                setTextColor(Color.parseColor("#171327"))
+                setTypeface(typeface, Typeface.BOLD)
+                stateListAnimator = null
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(YoutubeSettingsPalette.secondary)
+                    cornerRadius = 13f * density
+                }
                 setOnClickListener { captureAndClose() }
             }
 
