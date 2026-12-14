@@ -41,7 +41,14 @@ def resolve_base(requested: str) -> str:
 
 def changed_files(requested_base: str) -> list[str]:
     base = resolve_base(requested_base)
-    output = git("diff", "--name-only", "--diff-filter=ACMRTD", f"{base}...HEAD")
+    try:
+        output = git("diff", "--name-only", "--no-renames", "--diff-filter=ACMRTD", f"{base}...HEAD")
+    except RuntimeError as exc:
+        if "no merge base" not in str(exc).lower():
+            raise
+        # Arena snapshots can graft history at the base commit; compare trees directly.
+        print("::warning::No merge base in local history; comparing base and HEAD trees.")
+        output = git("diff", "--name-only", "--no-renames", "--diff-filter=ACMRTD", f"{base}..HEAD")
     return [path for path in output.splitlines() if path]
 
 
