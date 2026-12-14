@@ -122,7 +122,7 @@ class YoutubeSettingsBottomSheet(private val sharedPref: SharedPreferences) : Bo
                 setColor(Color.argb(42, 255, 255, 255))
                 cornerRadius = 15f * density
             }
-            layoutParams = LinearLayout.LayoutParams(48.dp(), 48.dp).apply { marginEnd = 14.dp() }
+            layoutParams = LinearLayout.LayoutParams(48.dp(), 48.dp()).apply { marginEnd = 14.dp() }
         }
         val heading = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         heading.addView(TextView(ctx).apply {
