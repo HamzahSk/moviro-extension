@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-import { writeFile } from 'node:fs/promises';
+import { appendFile, writeFile } from 'node:fs/promises';
 
 const movieBase = (process.env.LK21_MOVIE_URL ?? 'https://tv13.lk21official.cc').replace(/\/$/, '');
 const seriesBase = (process.env.LK21_SERIES_URL ?? 'https://tv1.nontondrama.vip').replace(/\/$/, '');
@@ -94,5 +94,22 @@ try {
 await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`);
 const reachable = report.categories.filter(({ firstPage }) => firstPage.status >= 200 && firstPage.status < 400).length;
 console.log(`Saved ${report.categories.length} category observations (${reachable} pages returned HTTP 2xx/3xx) to ${outputPath}`);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const rows = report.categories.map(({ name, firstPage, nextPage }) => {
+    const status = firstPage.status ?? 'n/a';
+    const next = firstPage.hasNext ? `yes (${nextPage?.cardCount ?? 'not fetched'} cards on following page)` : 'no';
+    return `| ${name} | ${status} | ${firstPage.cardCount ?? 0} | ${next} |`;
+  });
+  const summary = [
+    '## LK21 catalogue audit (Chromium)',
+    `Observed ${reachable}/${report.categories.length} category pages with HTTP 2xx/3xx. Full card samples and final URLs are in the uploaded JSON artifact.`,
+    '',
+    '| Category | HTTP | Cards | Next page |',
+    '| --- | ---: | ---: | --- |',
+    ...rows,
+    '',
+  ].join('\n');
+  await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+}
 // This is a live-site observation artifact, not a CI gate: upstream outages or
 // anti-bot challenges must not break a plugin build or pull request validation.
