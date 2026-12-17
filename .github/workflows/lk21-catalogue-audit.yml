@@ -1,0 +1,50 @@
+name: LK21 catalogue audit (Chromium)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '31 3 * * 1'
+  pull_request:
+    paths:
+      - 'src/id/lk21/**'
+      - '.github/workflows/lk21-catalogue-audit.yml'
+      - 'scripts/lk21-catalogue-audit.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Inspect live LK21 catalogue and pagination
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: npm install --no-save playwright
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Audit catalogue pages in Chromium
+        env:
+          LK21_MOVIE_URL: https://tv13.lk21official.cc
+          LK21_SERIES_URL: https://tv1.nontondrama.vip
+          LK21_AUDIT_OUTPUT: ${{ runner.temp }}/lk21-catalogue-audit.json
+        run: node scripts/lk21-catalogue-audit.mjs
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lk21-chromium-catalogue-audit
+          path: ${{ runner.temp }}/lk21-catalogue-audit.json
+          if-no-files-found: warn
+          retention-days: 14

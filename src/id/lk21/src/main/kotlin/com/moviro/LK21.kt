@@ -33,6 +33,19 @@ class LK21 : MainAPI() {
         "$movieUrl/populer" to "Film Populer",
         "$movieUrl/top-movie-today" to "Top Movies / Box Office",
         "$movieUrl/rating" to "Film Rating Tertinggi",
+        "$movieUrl/genre/action" to "Action",
+        "$movieUrl/genre/adventure" to "Adventure",
+        "$movieUrl/genre/animation" to "Animation",
+        "$movieUrl/genre/comedy" to "Comedy",
+        "$movieUrl/genre/crime" to "Crime",
+        "$movieUrl/genre/drama" to "Drama",
+        "$movieUrl/genre/fantasy" to "Fantasy",
+        "$movieUrl/genre/horror" to "Horror",
+        "$movieUrl/genre/mystery" to "Mystery",
+        "$movieUrl/genre/romance" to "Romance",
+        "$movieUrl/genre/sci-fi" to "Sci-Fi",
+        "$movieUrl/genre/thriller" to "Thriller",
+        "$movieUrl/genre/war" to "War",
         "$seriesUrl/latest" to "Series Terbaru",
         "$seriesUrl/populer" to "Series Populer",
         "$seriesUrl/series/ongoing" to "Series Ongoing",
@@ -42,10 +55,13 @@ class LK21 : MainAPI() {
     )
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
+        val base = request.data.trimEnd('/')
         val url = if (page <= 1) {
-            "${request.data}/"
+            "$base/"
         } else {
-            "${request.data}/page/$page"
+            val path = base.substringBefore('?')
+            val query = base.substringAfter('?', "")
+            "${path.trimEnd('/')}/page/$page/" + if (query.isNotBlank()) "?$query" else ""
         }
 
         val isMovieReq = request.data.contains("lk21official")
@@ -55,8 +71,36 @@ class LK21 : MainAPI() {
         )
 
         val doc = app.get(url, headers = reqHeaders).document
-        val items = doc.select("article[itemscope], article").mapNotNull { toSearchResponse(it, isMovieReq) }
-        return newHomePageResponse(request.name, items)
+        val cards = catalogCards(doc)
+        val items = cards.mapNotNull { toSearchResponse(it, isMovieReq) }
+            .distinctBy { it.url }
+        val hasNext = items.isNotEmpty() && hasNextPage(doc)
+        return newHomePageResponse(request.name, items, hasNext = hasNext)
+    }
+
+    /** Prefer semantic article cards, but accept common card wrappers used by site redesigns. */
+    private fun catalogCards(doc: org.jsoup.nodes.Document): List<Element> {
+        val articles = doc.select("article[itemscope], article")
+        if (articles.isNotEmpty()) return articles.toList()
+        return doc.select(".movie-item, .film-item, .poster-item, .item")
+            .filter { it.selectFirst("a[href]") != null }
+    }
+
+    private fun hasNextPage(doc: org.jsoup.nodes.Document): Boolean {
+        val nextLinks = doc.select(
+            "a[rel=next], .pagination a.next, .pagination .next a, " +
+                "nav.pagination a.next, .page-numbers.next, a.next.page-numbers, " +
+                ".pagination a:contains(Next), .pagination a:contains(Older), " +
+                ".pagination a:contains(›), .pagination a:contains(»), " +
+                "nav a[aria-label*=Next], nav a[title*=Next]"
+        )
+        return nextLinks.any { link ->
+            val href = link.attr("href").trim()
+            val disabled = link.hasClass("disabled") ||
+                link.parent()?.hasClass("disabled") == true ||
+                link.parent()?.hasClass("current") == true
+            href.isNotBlank() && !href.startsWith("#") && !disabled
+        }
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
@@ -125,7 +169,7 @@ class LK21 : MainAPI() {
             }
         }
 
-        return doc.select("article[itemscope], article").mapNotNull { toSearchResponse(it) }
+        return catalogCards(doc).mapNotNull { toSearchResponse(it) }.distinctBy { it.url }
     }
 
     private fun toSearchResponse(element: Element, forceMovie: Boolean? = null): SearchResponse? {
@@ -150,8 +194,13 @@ class LK21 : MainAPI() {
         if (title.isBlank()) return null
 
         val poster = element.selectFirst("picture source[srcset]")?.attr("srcset")
+            ?.substringBefore(',')?.trim()?.substringBefore(' ')
             ?: element.selectFirst("img[itemprop=image], img")?.let { img ->
-                img.attr("src").ifBlank { img.attr("data-src") }
+                img.attr("src").ifBlank {
+                    img.attr("data-src").ifBlank {
+                        img.attr("data-lazy-src").ifBlank { img.attr("data-original") }
+                    }
+                }
             }
         val score = element.selectFirst("span[itemprop=ratingValue]")?.text()?.toDoubleOrNull()
         val year = element.selectFirst("span.year, [itemprop=datePublished]")?.text()?.trim()?.toIntOrNull()
