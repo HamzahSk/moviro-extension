@@ -247,21 +247,62 @@ class LK21 : MainAPI() {
         val poster = historyJson?.optString("poster")?.ifBlank { null }
             ?: doc.selectFirst("meta[property='og:image']")?.attr("content")
             ?: doc.selectFirst("figure.poster img, picture img, figure img, .poster img")?.let { img ->
-                img.attr("src").ifBlank { img.attr("data-src") }
+                img.attr("src").ifBlank {
+                    img.attr("data-src").ifBlank { img.attr("data-lazy-src").ifBlank { img.attr("data-original") } }
+                }
+            }
+        val backdrop = historyJson?.optString("backdrop")?.ifBlank { null }
+            ?: doc.selectFirst("meta[property='og:image:secure_url'], meta[property='og:image']")
+                ?.attr("content")?.ifBlank { null }
+            ?: doc.selectFirst(".backdrop img, .cover img, [data-backdrop]")?.let { image ->
+                image.attr("data-backdrop").ifBlank { image.attr("src").ifBlank { image.attr("data-src") } }
             }
 
-        val plot = doc.selectFirst("div.synopsis, [itemprop=description]")?.text()?.trim()
-            ?: doc.selectFirst("meta[property='og:description']")?.attr("content")
+        val plot = historyJson?.optString("overview")?.ifBlank { null }
+            ?: historyJson?.optString("description")?.ifBlank { null }
+            ?: doc.selectFirst("div.synopsis, [itemprop=description]")?.text()?.trim()?.ifBlank { null }
+            ?: doc.selectFirst("meta[property='og:description']")?.attr("content")?.ifBlank { null }
 
+        val releaseText = findDetailValue(doc, "Release", "Released", "Release Date", "Tanggal Rilis")
         val year = historyJson?.optInt("year")?.takeIf { it > 0 }
             ?: doc.selectFirst("span.year")?.text()?.trim()?.toIntOrNull()
+            ?: Regex("""(\d{4})""").find(releaseText.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
             ?: doc.selectFirst("div.detail p:contains(Release)")?.text()?.let {
                 Regex("""(\d{4})""").find(it)?.groupValues?.get(1)?.toIntOrNull()
             }
 
-        val tags = doc.select("main a[href*='/genre/'], .meta-info a[href*='/genre/']").map { it.text().trim() }.distinct()
+        val tags = doc.select("main a[href*='/genre/'], .meta-info a[href*='/genre/'], a[rel=tag]")
+            .map { it.text().trim() }.filter { it.isNotBlank() }.distinct()
         val score = historyJson?.optDouble("rating")?.takeIf { !it.isNaN() && it > 0.0 }
             ?: doc.selectFirst("[itemprop=ratingValue]")?.text()?.toDoubleOrNull()
+        val durationText = findDetailValue(doc, "Duration", "Runtime", "Durasi", "Length")
+            ?: doc.selectFirst("time[itemprop=duration], [itemprop=duration], .duration, .runtime")?.let {
+                it.attr("datetime").ifBlank { it.attr("content").ifBlank { it.text().trim() } }
+            }
+        val duration = parseDurationMinutes(durationText)
+        val country = findDetailValue(doc, "Country", "Countries", "Negara")
+        val director = findDetailValue(doc, "Director", "Sutradara")
+        val language = findDetailValue(doc, "Language", "Audio", "Bahasa")
+        val quality = findDetailValue(doc, "Quality", "Kualitas")
+        val status = findDetailValue(doc, "Status", "Status Series")
+        val castText = findDetailValue(doc, "Cast", "Casts", "Stars", "Pemeran", "Aktor")
+        val actors = extractActors(doc, castText)
+        val metadataLines = buildList {
+            releaseText?.let { add("Rilis: $it") }
+            duration?.let { add("Durasi: $it menit") } ?: durationText?.let { add("Durasi: $it") }
+            country?.let { add("Negara: $it") }
+            language?.let { add("Bahasa: $it") }
+            quality?.let { add("Kualitas: $it") }
+            director?.let { add("Sutradara: $it") }
+            castText?.let { add("Pemeran: $it") }
+            if (tags.isNotEmpty()) add("Genre: ${tags.joinToString(", ")}")
+            score?.let { add("Rating: $it/10") }
+        }.distinct()
+        val detailedPlot = listOfNotNull(
+            plot?.takeIf { it.isNotBlank() },
+            metadataLines.takeIf { it.isNotEmpty() }?.joinToString("\n")
+        ).joinToString("\n\n").ifBlank { null }
+        val recommendations = getRecommendations(doc, isMovieUrl, url)
 
         val seasonDataStr = doc.selectFirst("script#season-data")?.data()
         val episodes = mutableListOf<Episode>()
@@ -293,20 +334,114 @@ class LK21 : MainAPI() {
         return if (episodes.isNotEmpty()) {
             newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
                 this.posterUrl = poster
-                this.plot = plot
+                this.backgroundPosterUrl = backdrop
+                this.plot = detailedPlot
                 this.year = year
                 this.tags = tags
+                this.actors = actors
+                status?.let {
+                    this.showStatus = when {
+                        it.contains("complete", ignoreCase = true) ||
+                            it.contains("ended", ignoreCase = true) ||
+                            it.contains("selesai", ignoreCase = true) -> ShowStatus.Completed
+                        it.contains("ongoing", ignoreCase = true) ||
+                            it.contains("airing", ignoreCase = true) -> ShowStatus.Ongoing
+                        else -> null
+                    }
+                }
+                this.recommendations = recommendations
                 score?.let { this.score = Score.from10(it) }
             }
         } else {
             newMovieLoadResponse(title, url, TvType.Movie, url) {
                 this.posterUrl = poster
-                this.plot = plot
+                this.backgroundPosterUrl = backdrop
+                this.plot = detailedPlot
                 this.year = year
                 this.tags = tags
+                this.actors = actors
+                this.duration = duration
+                this.recommendations = recommendations
                 score?.let { this.score = Score.from10(it) }
             }
         }
+    }
+
+    private fun findDetailValue(doc: org.jsoup.nodes.Document, vararg labels: String): String? {
+        val labelPattern = labels.joinToString("|") { Regex.escape(it) }
+        val rowPattern = Regex("""^\s*(?:$labelPattern)\s*[:：-]\s*(.+)$""", RegexOption.IGNORE_CASE)
+        val rows = doc.select(
+            ".detail p, .detail li, .details p, .details li, .meta-info p, .meta-info li, " +
+                ".movie-info p, .movie-info li, .info p, .info li, dl > div, table tr"
+        )
+        for (row in rows) {
+            val text = row.text().replace(Regex("\\s+"), " ").trim()
+            val value = rowPattern.find(text)?.groupValues?.getOrNull(1)?.trim()
+            if (!value.isNullOrBlank()) return value
+        }
+        return null
+    }
+
+    private fun parseDurationMinutes(raw: String?): Int? {
+        if (raw.isNullOrBlank()) return null
+        val value = raw.trim()
+        val iso = Regex("""PT(?:(\d+)H)?(?:(\d+)M)?""", RegexOption.IGNORE_CASE).matchEntire(value)
+        if (iso != null) {
+            val hours = iso.groupValues.getOrNull(1)?.toIntOrNull() ?: 0
+            val minutes = iso.groupValues.getOrNull(2)?.toIntOrNull() ?: 0
+            return (hours * 60 + minutes).takeIf { it > 0 }
+        }
+        val parts = Regex("""(?:(\d+)\s*(?:h|hr|hour)s?)?\s*(?:(\d+)\s*(?:m|min|minute)s?)?""", RegexOption.IGNORE_CASE)
+            .matchEntire(value) ?: return null
+        val hours = parts.groupValues.getOrNull(1)?.toIntOrNull() ?: 0
+        val minutes = parts.groupValues.getOrNull(2)?.toIntOrNull() ?: 0
+        val total = hours * 60 + minutes
+        if (total > 0) return total
+        return Regex("""^\s*(\d{2,3})\s*$""").find(value)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+
+    private fun extractActors(doc: org.jsoup.nodes.Document, castText: String?): List<ActorData> {
+        val fromMarkup = doc.select(
+            "[itemprop=actor], .cast a, .casts a, .actors a, .movie-cast a, a[href*='/actor/'], a[href*='/cast/']"
+        ).mapNotNull { element ->
+            val name = element.selectFirst("[itemprop=name]")?.text()?.trim()
+                ?: element.text().trim().ifBlank { element.attr("title").trim() }
+            if (name.isBlank()) return@mapNotNull null
+            val image = element.selectFirst("img")?.let { img ->
+                img.attr("src").ifBlank { img.attr("data-src") }.ifBlank { img.attr("data-lazy-src") }
+            }?.ifBlank { null }?.let { fixUrlNull(it) }
+            name to ActorData(Actor(name, image))
+        }
+        if (fromMarkup.isNotEmpty()) return fromMarkup.distinctBy { it.first }.take(20).map { it.second }
+        return castText.orEmpty().split(',', '،', '|').map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(20)
+            .map { ActorData(Actor(it)) }
+    }
+
+    private fun getRecommendations(
+        doc: org.jsoup.nodes.Document,
+        isMovie: Boolean,
+        currentUrl: String
+    ): List<SearchResponse> {
+        val sections = doc.select(
+            ".related, .related-posts, .related-movies, .related-films, .recommendations, " +
+                ".similar, #related, #recommendations, .you-may-like, " +
+                "[class*=related], [id*=related], [class*=recommend], [id*=recommend], [class*=similar]"
+        )
+        val cards = sections.flatMap { section ->
+            val cardElements = section.select("article, .movie-item, .film-item, .poster-item, .item")
+            when {
+                cardElements.isNotEmpty() -> cardElements.toList()
+                section.tagName() == "a" && section.hasAttr("href") -> listOf(section)
+                else -> section.select("a[href]").toList()
+            }
+        }
+        return cards.mapNotNull { toSearchResponse(it, isMovie) }
+            .filter { it.url.trimEnd('/') != currentUrl.trimEnd('/') }
+            .distinctBy { it.url }
+            .take(20)
     }
 
     override suspend fun loadLinks(
