@@ -114,6 +114,10 @@ test('byse grHash is deterministic and solvePow meets its difficulty', () => {
   const b = grHash(Buffer.from('test-nonce:0', 'latin1'));
   assert.deepEqual([...a], [...b]);
   assert.equal(a.length, 8);
+  // Regression vector: the phase-2 buffer pass runs TWICE (frontend `dr`
+  // loop, mirrored by MMCrypto.grHash). One pass hashes differently and
+  // the server rejects the solution with pow_failed.
+  assert.deepEqual([...a], [608533203, 935577272, -207790324, -943442605, 626590783, -1720101505, 530353857, 35878868]);
   const solution = solvePow('test-nonce', 10);
   assert.match(String(solution), /^\d+$/);
   assert.ok(leadingZeroBits(grHash(Buffer.from(`test-nonce:${solution}`, 'latin1'))) >= 10);

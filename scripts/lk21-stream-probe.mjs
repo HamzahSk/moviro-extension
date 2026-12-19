@@ -207,14 +207,19 @@ export function grHash(bytes) {
     ye();
     r[i] = (st[0] ^ st[2]) | 0;
   }
-  for (let s = 0; s < 512; s++) {
-    const a = r[s] & 511;
-    let c = (r[s] + r[a]) | 0;
-    c = rotl32(c, 13);
-    c = (c ^ Math.imul(r[(s + 1) & 511], 2654435761 | 0)) | 0;
-    r[s] = c;
-    st[0] = (st[0] ^ c) | 0;
-    ye();
+  // Two full passes over the 512-word buffer (the frontend's `dr` loop;
+  // same structure as lib/multimovies MMCrypto.grHash). A single pass
+  // produces a different hash and the server answers pow_failed.
+  for (let round = 0; round < 2; round++) {
+    for (let s = 0; s < 512; s++) {
+      const a = r[s] & 511;
+      let c = (r[s] + r[a]) | 0;
+      c = rotl32(c, 13);
+      c = (c ^ Math.imul(r[(s + 1) & 511], 2654435761 | 0)) | 0;
+      r[s] = c;
+      st[0] = (st[0] ^ c) | 0;
+      ye();
+    }
   }
   const out = new Int32Array(8);
   for (let i = 0; i < 8; i++) {
