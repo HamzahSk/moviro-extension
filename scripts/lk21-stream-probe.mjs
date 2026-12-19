@@ -146,7 +146,9 @@ export function escapeWorkflowValue(value) {
 }
 
 export function notice(message) {
-  console.log(`::notice title=LK21 stream probe::${escapeWorkflowValue(message)}`);
+  // No command properties: `::notice title=...` proved unreliable, plain
+  // `::notice::` always becomes a job annotation.
+  console.log(`::notice::${escapeWorkflowValue(message)}`);
 }
 
 /** Redact long token-like runs (>=24 chars) inside free-form samples. */
@@ -536,6 +538,7 @@ async function upsertPrComment(report) {
   const repo = process.env.GITHUB_REPOSITORY;
   const prNumber = process.env.LK21_PROBE_PR_NUMBER;
   const token = process.env.GITHUB_TOKEN;
+  console.log(`::warning::LK21 probe PR-comment env: pr=${prNumber || 'none'} repo=${repo || 'none'} token=${token ? 'set' : 'unset'}`);
   if (!repo || !prNumber || !token) return;
   const body = buildPrComment(report);
   const headers = {
@@ -574,6 +577,10 @@ async function main() {
   const targetUrl = (process.env.LK21_PROBE_URL || DEFAULT_PROBE_URL).trim();
   const outputPath = process.env.LK21_PROBE_OUTPUT || 'lk21-stream-probe.json';
   const strict = process.env.LK21_PROBE_STRICT === '1';
+  console.log(`::warning::LK21 probe main() entered, target=${targetUrl}`);
+  // Placeholder report first: if the browser phase dies, the artifact still
+  // shows how far the probe got instead of being silently absent.
+  await writeFile(outputPath, `${JSON.stringify({ startedAt: new Date().toISOString(), targetUrl, phase: 'browser-launch' }, null, 2)}\n`).catch(() => {});
 
   const report = {
     inspectedAt: new Date().toISOString(),
