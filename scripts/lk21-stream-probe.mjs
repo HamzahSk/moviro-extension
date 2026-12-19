@@ -426,6 +426,7 @@ async function probeServer(context, player) {
       if (fileUrl) {
         result.finalStream = await verifyPlaylist(context.request, fileUrl, `${verifyOrigin}/`);
         result.playable = Boolean(result.finalStream.fetched && (result.finalStream.segmentOk || !result.finalStream.segment));
+        notice(`server=${result.server} verify HTTP=${res.status()} jsonStatus=${status} file=${redactUrlForSummary(fileUrl)} kind=${result.finalStream.kind || 'n/a'} playlist=${result.finalStream.isPlaylist} httpStatus=${result.finalStream.status} segmentStatus=${result.finalStream.segment?.status ?? 'none'} segmentOk=${result.finalStream.segmentOk ?? 'n/a'}`);
       } else {
         result.notes.push('verify returned no fileUrl');
       }
@@ -446,6 +447,16 @@ async function probeServer(context, player) {
   // 2c) SPA embed (cast HD player / hydrax): drive Chromium and sniff media
   const sniff = await sniffSpaPlayer(context, result.embedUrl, ref.origin);
   result.browserSniff = sniff;
+  notice(`sniff server=${result.server} title=${sniff.pageTitle || 'n/a'} error=${sniff.error || 'none'} scripts=${sniff.scriptSrcs.slice(0, 12).map(hostPath).join(',')}`);
+  for (const r of sniff.interestingRequests.slice(0, 10)) {
+    notice(`sniff-req server=${result.server} ${r.method} ${hostPath(r.url)} body=${redactLongTokens(r.postDataSample || '')}`);
+  }
+  for (const r of (sniff.interestingResponses || []).slice(0, 10)) {
+    notice(`sniff-res server=${result.server} ${r.status} ${hostPath(r.url)} body=${redactLongTokens(r.bodySample || '')}`);
+  }
+  for (const r of sniff.mediaRequests.slice(0, 6)) {
+    notice(`sniff-media server=${result.server} ${r.method} ${redactUrlForSummary(r.url)}`);
+  }
   const master = sniff.mediaRequests.find((r) => /master\.m3u8/i.test(r.url))
     || sniff.mediaRequests.find((r) => /\.m3u8($|\?)/i.test(r.url));
   const mp4 = sniff.mediaRequests.find((r) => /\.mp4($|\?)/i.test(r.url));
@@ -574,10 +585,12 @@ async function upsertPrComment(report) {
       }
       console.log(`::warning::LK21 probe comment list HTTP ${listRes.status}, creating new comment`);
     }
+    console.log(`::warning::LK21 probe posting comment (${body.length} chars)`);
     const postRes = await fetch(`https://api.github.com/repos/${repo}/issues/${prNumber}/comments`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ body }),
+      signal: AbortSignal.timeout(20000),
     });
     console.log(`::warning::Posted LK21 probe PR comment (HTTP ${postRes.status})`);
   } catch (error) {
