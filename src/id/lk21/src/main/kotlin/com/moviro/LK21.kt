@@ -1,14 +1,15 @@
 package com.moviro
 
+import com.moviro.lib.castextractor.CastResolver
 import com.moviro.lib.hydrax.HydraxResolver
+import com.moviro.lib.p2pextractor.P2PResolver
+import com.moviro.lib.videonode.EmbedKind
+import com.moviro.lib.videonode.VideoNodeApi
+import com.moviro.lib.videonode.VideoNodeRef
 
 import com.lagradost.cloudstream3.*
 import com.lagradost.cloudstream3.utils.ExtractorLink
-import com.lagradost.cloudstream3.utils.ExtractorLinkType
-import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.loadExtractor
-import com.lagradost.cloudstream3.utils.newExtractorLink
-import com.lagradost.nicehttp.JsonAsString
 import org.json.JSONObject
 import org.jsoup.nodes.Element
 
@@ -458,116 +459,121 @@ class LK21 : MainAPI() {
 
         val doc = app.get(data, headers = reqHeaders).document
 
-        val playerElements = doc.select("#player-list li a")
-        val playerList = if (playerElements.isNotEmpty()) {
-            playerElements.mapNotNull { a ->
-                val playerUrl = a.attr("data-url").ifBlank { a.attr("href") }
-                if (playerUrl.isNotBlank()) {
-                    val name = a.attr("data-server").ifBlank { a.text().trim() }.ifBlank { "Server" }
-                    Pair(name, playerUrl)
-                } else null
+        // Every player the page offers (p2p / cast / hydrax). The list items
+        // and the mobile <select> mirror each other and iframe#main-player
+        // duplicates the default server, so dedupe on the parsed videonode
+        // ref (origin/host/id) to resolve each server exactly once, in page
+        // order (p2p, cast, hydrax).
+        val players = linkedMapOf<String, Pair<String, String>>()
+
+        fun addPlayer(serverRaw: String?, rawUrl: String?) {
+            val url = rawUrl?.trim().orEmpty()
+            if (url.isBlank() || url.startsWith("#") || url.startsWith("javascript:")) return
+            val absolute = when {
+                url.startsWith("//") -> "https:$url"
+                url.startsWith("http") -> url
+                else -> fixUrl(url)
             }
-        } else {
-            val iframeSrc = doc.selectFirst("iframe#main-player")?.attr("src")
-                ?: doc.selectFirst("iframe[src*='videonode']")?.attr("src")
-            if (!iframeSrc.isNullOrBlank()) {
-                listOf(Pair("Main", iframeSrc))
-            } else emptyList()
+            val ref = VideoNodeApi.parseRef(absolute)
+            val rawServer = serverRaw.orEmpty().trim().lowercase()
+            val server = listOf("p2p", "cast", "hydrax").firstOrNull { rawServer.contains(it) }
+                ?: ref?.host
+                ?: rawServer.takeIf { it.isNotBlank() }
+                ?: "server"
+            val key = ref?.let { "${it.origin}|${it.host}|${it.id}" } ?: absolute
+            if (!players.containsKey(key)) players[key] = server to absolute
         }
 
-        // Prioritize Hydrax servers first
-        val sortedPlayerList = playerList.sortedByDescending { (name, url) ->
-            name.contains("hydrax", ignoreCase = true) || url.contains("hydrax", ignoreCase = true)
+        doc.select("#player-list li a, #player-list a, a[data-server]").forEach { a ->
+            addPlayer(
+                a.attr("data-server").ifBlank { a.text().trim() },
+                a.attr("data-url").ifBlank { a.attr("href") },
+            )
         }
+        doc.select("#player-select option").forEach { option ->
+            addPlayer(option.attr("data-server").ifBlank { option.text() }, option.attr("value"))
+        }
+        val mainIframe = doc.selectFirst("iframe#main-player")?.attr("src")
+            ?: doc.selectFirst("iframe[src*='videonode']")?.attr("src")
+        addPlayer(null, mainIframe)
 
         var foundAny = false
-
-        for ((serverName, playerUrl) in sortedPlayerList) {
+        for ((serverName, playerUrl) in players.values) {
             try {
-                val match = Regex("""/iframe3/([^/]+)/([^/?&]+)""").find(playerUrl)
-                if (match != null) {
-                    val host = match.groupValues[1]
-                    val id = match.groupValues[2]
-
-                    val postRes = app.post(
-                        "https://videonode.de/api.php",
-                        headers = mapOf(
-                            "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-                            "Content-Type" to "application/x-www-form-urlencoded",
-                            "Referer" to playerUrl,
-                            "Origin" to "https://videonode.de"
-                        ),
-                        data = mapOf("host" to host, "id" to id)
-                    ).text
-
-                    val embedUrl = try { JSONObject(postRes).optString("embedUrl") } catch (e: Exception) { null }
-                    if (!embedUrl.isNullOrBlank()) {
-                        if (host.equals("hydrax", ignoreCase = true) || embedUrl.contains("abyssplayer") || embedUrl.contains("playhydrax")) {
-                            val hydraxFound = HydraxResolver.resolve(embedUrl, playerUrl, subtitleCallback, callback)
-                            if (hydraxFound) {
-                                foundAny = true
-                            }
-                        } else if (embedUrl.contains("playcdn.de")) {
-                            val slug = embedUrl.substringAfterLast("/").substringBefore("?")
-                            val verifyRes = app.get(
-                                "https://playcdn.de/verify/$slug",
-                                headers = mapOf(
-                                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36",
-                                    "Referer" to embedUrl,
-                                    "X-Requested-With" to "XMLHttpRequest"
-                                )
-                            ).text
-
-                            val fileUrl = try { JSONObject(verifyRes).optString("fileUrl") } catch (e: Exception) { null }
-                            if (!fileUrl.isNullOrBlank()) {
-                                try {
-                                    val m3u8Links = com.lagradost.cloudstream3.utils.M3u8Helper.generateM3u8(
-                                        this.name,
-                                        fileUrl,
-                                        "https://playcdn.de/"
-                                    )
-                                    if (m3u8Links.isNotEmpty()) {
-                                        m3u8Links.forEach { callback(it) }
-                                    } else {
-                                        callback(
-                                            newExtractorLink(
-                                                this.name,
-                                                "$name ($serverName)",
-                                                fileUrl,
-                                                type = ExtractorLinkType.M3U8
-                                            ) {
-                                                this.referer = "https://playcdn.de/"
-                                            }
-                                        )
-                                    }
-                                } catch (e: Exception) {
-                                    callback(
-                                        newExtractorLink(
-                                            this.name,
-                                            "$name ($serverName)",
-                                            fileUrl,
-                                            type = ExtractorLinkType.M3U8
-                                        ) {
-                                            this.referer = "https://playcdn.de/"
-                                        }
-                                    )
-                                }
-                                foundAny = true
-                            }
-                        } else {
-                            loadExtractor(embedUrl, playerUrl, subtitleCallback, callback)
-                            foundAny = true
-                        }
-                    }
-                } else {
-                    loadExtractor(playerUrl, data, subtitleCallback, callback)
+                if (resolvePlayer(serverName, playerUrl, data, subtitleCallback, callback)) {
                     foundAny = true
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Abaikan server bermasalah, lanjutkan ke server berikutnya
             }
         }
 
         return foundAny
+    }
+
+    /**
+     * Resolve one player to playable links through its dedicated extractor:
+     * p2p and cast via their shared libraries, hydrax via the existing
+     * HydraxResolver. Returns true only when a resolver actually emitted a
+     * link, so a dead server never masks a working one.
+     */
+    private suspend fun resolvePlayer(
+        serverName: String,
+        playerUrl: String,
+        refererPage: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        val ref = VideoNodeApi.parseRef(playerUrl)
+        return when (ref?.host ?: serverName.lowercase()) {
+            "p2p" -> P2PResolver.resolve(playerUrl, subtitleCallback, callback)
+            "cast" -> CastResolver.resolve(playerUrl, subtitleCallback, callback)
+            "hydrax" -> {
+                val embedUrl = ref?.let { VideoNodeApi.fetchEmbedUrl(it) }
+                embedUrl != null && HydraxResolver.resolve(embedUrl, playerUrl, subtitleCallback, callback)
+            }
+            else -> resolveUnknownPlayer(serverName, ref, playerUrl, refererPage, subtitleCallback, callback)
+        }
+    }
+
+    private suspend fun resolveUnknownPlayer(
+        serverName: String,
+        ref: VideoNodeRef?,
+        playerUrl: String,
+        refererPage: String,
+        subtitleCallback: (SubtitleFile) -> Unit,
+        callback: (ExtractorLink) -> Unit
+    ): Boolean {
+        if (ref != null) {
+            val embedUrl = VideoNodeApi.fetchEmbedUrl(ref) ?: return false
+            return when (VideoNodeApi.classifyEmbed(embedUrl, ref.host)) {
+                EmbedKind.PLAYCDN -> P2PResolver.resolveEmbed(embedUrl, serverName, callback)
+                EmbedKind.HYDRAX_ABYSS ->
+                    HydraxResolver.resolve(embedUrl, playerUrl, subtitleCallback, callback)
+                EmbedKind.DIRECT_HLS -> {
+                    val referer = "${VideoNodeApi.originOf(embedUrl) ?: "https://videonode.de"}/"
+                    VideoNodeApi.emitHlsLinks(
+                        sourceName = serverName,
+                        namePrefix = serverName,
+                        fileUrl = embedUrl,
+                        referer = referer,
+                        headers = mapOf(
+                            "Referer" to referer,
+                            "User-Agent" to VideoNodeApi.USER_AGENT,
+                        ),
+                        callback = callback,
+                    )
+                }
+                EmbedKind.SPA -> CastResolver.resolveEmbed(embedUrl, playerUrl, callback)
+                EmbedKind.UNKNOWN -> false
+            }
+        }
+
+        var hit = false
+        loadExtractor(playerUrl, refererPage, subtitleCallback) { link ->
+            hit = true
+            callback(link)
+        }
+        return hit
     }
 }

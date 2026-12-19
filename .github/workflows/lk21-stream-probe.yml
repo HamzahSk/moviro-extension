@@ -1,0 +1,67 @@
+name: LK21 stream probe (Chromium)
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'LK21 detail page to probe'
+        required: false
+        default: 'https://tv13.lk21official.cc/udta-teer-2026'
+      strict:
+        description: 'Fail when any discovered server (p2p/cast/hydrax) is not playable'
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 4 * * 1'
+  pull_request:
+    paths:
+      - 'src/id/lk21/**'
+      - 'lib/videonode/**'
+      - 'lib/p2pextractor/**'
+      - 'lib/castextractor/**'
+      - 'lib/hydrax/**'
+      - '.github/workflows/lk21-stream-probe.yml'
+      - 'scripts/lk21-stream-probe.mjs'
+      - 'tests/lk21-stream-probe.test.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe p2p/cast/hydrax streams in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: npm install --no-save playwright
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Probe LK21 streams in Chromium
+        env:
+          LK21_PROBE_URL: ${{ inputs.url || 'https://tv13.lk21official.cc/udta-teer-2026' }}
+          LK21_PROBE_STRICT: ${{ inputs.strict && '1' || '0' }}
+          LK21_PROBE_PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+          LK21_PROBE_OUTPUT: ${{ runner.temp }}/lk21-stream-probe.json
+        run: node scripts/lk21-stream-probe.mjs
+
+      - name: Upload probe report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lk21-chromium-stream-probe
+          path: ${{ runner.temp }}/lk21-stream-probe.json
+          if-no-files-found: warn
+          retention-days: 14
