@@ -1,0 +1,53 @@
+name: Idlix network probe (Chromium)
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Idlix movie or series page to inspect'
+        required: false
+        default: 'https://z4.idlixku.com/movie/dune-2021'
+      wait_seconds:
+        description: 'Observe the page/player for this many seconds (0–90)'
+        required: false
+        default: '45'
+  pull_request:
+    paths:
+      - 'src/id/idlix/**'
+      - 'scripts/idlix-network-probe.mjs'
+      - 'tests/idlix-network-probe.test.mjs'
+      - '.github/workflows/idlix-network-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Observe Idlix page and stream requests in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Observe Idlix network traffic
+        env:
+          IDLIX_PROBE_URL: ${{ inputs.url || 'https://z4.idlixku.com/movie/dune-2021' }}
+          IDLIX_PROBE_WAIT_SECONDS: ${{ inputs.wait_seconds || '45' }}
+          IDLIX_PROBE_OUTPUT: ${{ runner.temp }}/idlix-network-probe.json
+        run: node scripts/idlix-network-probe.mjs
+      - name: Upload redacted network report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: idlix-chromium-network-probe
+          path: ${{ runner.temp }}/idlix-network-probe.json
+          if-no-files-found: warn
+          retention-days: 14
