@@ -680,12 +680,21 @@ async function probeByseHttp(context, embedUrl, playerOrigin) {
       if (playbackRes.json?.playback) { playback = playbackRes.json.playback; break; }
     }
     if (!playback) { out.steps = steps; out.error = `playback missing after ${out.playbackAttempts.length} attempts`; return out; }
-    const version = parseInt(playback.version, 10);
+    // Mirror MMFilemoon.assembleKey exactly: version is 1-based in 1..20,
+    // the two key parts sit at (version, 31 - version) 1-based — i.e.
+    // indices (version - 1, 30 - version) — blank parts are dropped.
+    const version = parseInt(String(playback.version).trim(), 10);
     const parts = playback.key_parts || [];
-    const key = Buffer.concat([
-      b64urlDecode(parts[version - 1] || ''),
-      b64urlDecode(parts[31 - version] || ''),
-    ]);
+    let key = null;
+    if (version >= 1 && version <= 20) {
+      const picked = [parts[version - 1], parts[30 - version]]
+        .filter((p) => typeof p === 'string' && p.trim() !== '')
+        .map((p) => b64urlDecode(p.trim()));
+      if (picked.length === 2) key = Buffer.concat(picked);
+    }
+    out.keyLen = key ? key.length : 0;
+    out.keyVersion = playback.version;
+    if (!key) { out.steps = steps; out.error = `key assembly failed version=${playback.version} parts=${parts.length}`; return out; }
     const plain = JSON.parse(aesGcmDecrypt(key, b64urlDecode(playback.iv || ''), b64urlDecode(playback.payload || '')).toString('utf8'));
     out.sources = (plain.sources || []).map((s) => ({ label: s.label || '', url: s.url || '' }));
     out.steps = steps;
