@@ -835,7 +835,7 @@ async function probeServer(context, player) {
     result.byseHttp = byseHttp;
     notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} powAlgo=${byseHttp.powAlgo || 'none'} powNonce=${byseHttp.powNonceSample || 'n/a'} attempts=${JSON.stringify(byseHttp.powAttempts || {})} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} pbAttempts=${JSON.stringify(byseHttp.playbackAttempts || [])} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
     if (byseHttp.playable && byseHttp.sources?.[0]) {
-      const verified = await verifyPlaylist(context.request, byseHttp.sources[0].url, `https://${byseHttp.host}/`);
+      const verified = await verifyPlaylist(context.request, byseHttp.sources[0].url, result.embedUrl);
       result.byseHttp.verified = verified;
       notice(`byse-http-verify server=${result.server} kind=${verified.kind || 'n/a'} http=${verified.status} segment=${verified.segment?.status ?? 'none'} variants=${(verified.variants || []).map((v) => v.resolution || '?').join(',')}`.slice(0, 900));
     }
