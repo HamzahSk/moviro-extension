@@ -1,0 +1,101 @@
+// Offline tests for the pure helpers in scripts/lk21-stream-probe.mjs.
+// Fixture IDs are synthetic; shapes mirror live LK21 player markup.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  parseVideoNodeRef,
+  extractPlayerRefsFromHtml,
+  sortPlayers,
+  playCdnSlug,
+  classifyEmbed,
+  parseMasterPlaylist,
+  redactUrlForSummary,
+} from '../scripts/lk21-stream-probe.mjs';
+
+const DETAIL_SNIPPET = `
+  <iframe id="main-player" src="https://videonode.de/iframe3/p2p/2mUBBmhmPEAKpgUEf8yPYg?v=1"></iframe>
+  <ul id="player-list">
+    <li><a href="https://videonode.de/iframe3/p2p/2mUBBmhmPEAKpgUEf8yPYg" class="active"
+           data-url="https://videonode.de/iframe3/p2p/2mUBBmhmPEAKpgUEf8yPYg" data-server="p2p">P2P</a></li>
+    <li><a href="https://videonode.de/iframe3/cast/2rlvShgwrGEbqB7yEyDIbA"
+           data-url="https://videonode.de/iframe3/cast/2rlvShgwrGEbqB7yEyDIbA" data-server="cast">CAST</a></li>
+    <li><a href="https://videonode.de/iframe3/hydrax/E_vdW8gguInZ_bFcLB3nbw"
+           data-url="https://videonode.de/iframe3/hydrax/E_vdW8gguInZ_bFcLB3nbw" data-server="hydrax">HYDRAX</a></li>
+  </ul>
+  <select id="player-select">
+    <option value="https://videonode.de/iframe3/p2p/2mUBBmhmPEAKpgUEf8yPYg" data-server="p2p" selected>GANTI PLAYER P2P</option>
+  </select>`;
+
+test('parseVideoNodeRef reads host/id and drops the ?v=1 query', () => {
+  assert.deepEqual(
+    parseVideoNodeRef('https://videonode.de/iframe3/p2p/2mUBBmhmPEAKpgUEf8yPYg?v=1'),
+    {
+      origin: 'https://videonode.de',
+      host: 'p2p',
+      id: '2mUBBmhmPEAKpgUEf8yPYg',
+      rawUrl: 'https://videonode.de/iframe3/p2p/2mUBBmhmPEAKpgUEf8yPYg?v=1',
+    },
+  );
+});
+
+test('parseVideoNodeRef accepts mobile/ cast URLs and rejects foreign paths', () => {
+  const cast = parseVideoNodeRef('https://videonode.de/mobile/cast/AbC123_-x');
+  assert.equal(cast.host, 'cast');
+  assert.equal(cast.id, 'AbC123_-x');
+  assert.equal(parseVideoNodeRef('https://example.com/watch/abc'), null);
+  assert.equal(parseVideoNodeRef(''), null);
+  assert.equal(parseVideoNodeRef(null), null);
+});
+
+test('extractPlayerRefsFromHtml finds all three servers, deduped, p2p first', () => {
+  const players = extractPlayerRefsFromHtml(DETAIL_SNIPPET);
+  assert.deepEqual(players.map((p) => p.server), ['p2p', 'cast', 'hydrax']);
+  assert.equal(new Set(players.map((p) => p.url)).size, 3);
+});
+
+test('sortPlayers ranks known servers and keeps unknown ones last', () => {
+  const sorted = sortPlayers([
+    { server: 'hydrax', url: 'https://videonode.de/iframe3/hydrax/a' },
+    { server: 'other', url: 'https://videonode.de/iframe3/other/b' },
+    { server: 'p2p', url: 'https://videonode.de/iframe3/p2p/c' },
+  ]);
+  assert.deepEqual(sorted.map((p) => p.server), ['p2p', 'hydrax', 'other']);
+});
+
+test('playCdnSlug drops the ?cb=3 cache-buster query', () => {
+  assert.equal(playCdnSlug('https://playcdn.de/MjFmZjBjY2E2ZWFmM2YyMaR7QSxnc7w?cb=3'), 'MjFmZjBjY2E2ZWFmM2YyMaR7QSxnc7w');
+  assert.equal(playCdnSlug('https://playcdn.de/a/b/xyz_1-2'), 'xyz_1-2');
+});
+
+test('classifyEmbed routes playcdn, hydrax-abyss, direct HLS and SPA embeds', () => {
+  assert.equal(classifyEmbed('https://playcdn.de/abc?cb=3', 'p2p'), 'playcdn');
+  assert.equal(classifyEmbed('https://stream.playcdn.de/x', 'cast'), 'playcdn');
+  assert.equal(classifyEmbed('https://abyssplayer.com/v/abc', 'hydrax'), 'hydraxAbyss');
+  assert.equal(classifyEmbed('https://playhydrax.com/v/abc', 'cast'), 'hydraxAbyss');
+  assert.equal(classifyEmbed('https://cdn.example/master.m3u8?sig=1', 'cast'), 'directHls');
+  assert.equal(classifyEmbed('https://embed.example/watch/abc', 'cast'), 'spa');
+  assert.equal(classifyEmbed('not a url', 'p2p'), 'unknown');
+});
+
+test('parseMasterPlaylist resolves variants, sorted by bandwidth desc', () => {
+  const master = [
+    '#EXTM3U',
+    '#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360',
+    '360.m3u8',
+    '#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720',
+    'https://cdn.example/hls/720.m3u8?sig=keepme',
+    '#EXT-X-STREAM-INF:BANDWIDTH=1400000,RESOLUTION=854x480',
+    '/hls/480.m3u8',
+  ].join('\n');
+  const variants = parseMasterPlaylist(master, 'https://cdn.example/hls/master.m3u8?sig=keepme');
+  assert.deepEqual(variants.map((v) => v.resolution), ['1280x720', '854x480', '640x360']);
+  assert.equal(variants[1].url, 'https://cdn.example/hls/480.m3u8');
+  assert.equal(variants[0].url, 'https://cdn.example/hls/720.m3u8?sig=keepme');
+});
+
+test('redactUrlForSummary keeps keys, truncates long signed values', () => {
+  const out = redactUrlForSummary('https://cdn.example/x/master.m3u8?token=abcdefghijklmnop&exp=999');
+  assert.match(out, /token=abcdef…\(16\)/);
+  assert.match(out, /exp=999/);
+  assert.equal(redactUrlForSummary('nope'), 'nope');
+});

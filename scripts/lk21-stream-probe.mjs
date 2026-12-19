@@ -1,0 +1,584 @@
+// LK21 stream probe: deep-network audit of the p2p / cast / hydrax players.
+//
+// Opens one LK21 detail page in headless Chromium (Playwright), extracts the
+// player list, then replays — and for SPA players passively sniffs — the whole
+// resolution chain the Kotlin extractors use:
+//
+//   #player-list a[data-server]  -> https://<videonode>/iframe3/<server>/<id>
+//   POST <videonode>/api.php  {host, id}          -> { embedUrl }
+//   playcdn.de embed: GET /verify/<slug>          -> { fileUrl }  (HLS)
+//   cast/hydrax embed: browser loads the SPA player, solves its JS challenge,
+//                      and requests a (signed) master.m3u8 / mp4 — sniffed
+//                      off the network layer, then verified end to end.
+//
+// The report is an observation artifact, not a CI gate: upstream outages or
+// anti-bot blocks (datacenter IPs are commonly challenged) are recorded, not
+// thrown. Set LK21_PROBE_STRICT=1 to fail the run when any server that was
+// discovered does not resolve to a playable stream.
+// Playwright is imported dynamically inside main() so the pure helpers below
+// stay importable by offline tests (tests/lk21-stream-probe.test.mjs) where
+// the playwright package is not installed.
+import { appendFile, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+export const DEFAULT_PROBE_URL = 'https://tv13.lk21official.cc/udta-teer-2026';
+const USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const SERVER_ORDER = { p2p: 0, cast: 1, hydrax: 2 };
+
+// ---------------------------------------------------------------------------
+// Pure helpers (unit-tested in tests/lk21-stream-probe.test.mjs)
+// ---------------------------------------------------------------------------
+
+/** Parse a videonode player URL: /iframe3/<server>/<id>, /mobile/<server>/<id>, ... */
+export function parseVideoNodeRef(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  let url;
+  try {
+    url = new URL(rawUrl.trim(), 'https://videonode.de/');
+  } catch {
+    return null;
+  }
+  const segments = url.pathname.split('/').filter(Boolean);
+  const marker = segments.findIndex((s) => /^iframe\d*$|^mobile$|^player$/.test(s));
+  if (marker < 0 || segments.length < marker + 3) return null;
+  const host = decodeURIComponent(segments[marker + 1]);
+  const id = decodeURIComponent(segments[marker + 2]);
+  if (!host || !id) return null;
+  return { origin: url.origin, host: host.toLowerCase(), id, rawUrl: url.href };
+}
+
+/** Fallback (regex) player extraction from raw HTML, used when DOM probing fails. */
+export function extractPlayerRefsFromHtml(html) {
+  const refs = new Map();
+  const add = (server, rawUrl) => {
+    const ref = parseVideoNodeRef(rawUrl);
+    if (!ref) return;
+    // Dedupe on origin/host/id: the main-player iframe carries ?v=1 while the
+    // player-list links do not, but they are the same player.
+    const key = `${ref.origin}|${ref.host}|${ref.id}`;
+    if (!refs.has(key)) refs.set(key, { server: (server || ref.host || '').toLowerCase(), url: ref.rawUrl });
+  };
+  // <a ... data-url="...iframe3/..." data-server="p2p"> (attribute order varies)
+  for (const m of String(html || '').matchAll(/<a\b[^>]*>/gi)) {
+    const tag = m[0];
+    const dataUrl = tag.match(/\bdata-url\s*=\s*"([^"]+)"/i)?.[1] || tag.match(/\bdata-url\s*=\s*'([^']+)'/i)?.[1];
+    const href = tag.match(/\bhref\s*=\s*"([^"]+)"/i)?.[1] || tag.match(/\bhref\s*=\s*'([^']+)'/i)?.[1];
+    const server = tag.match(/\bdata-server\s*=\s*"([^"]+)"/i)?.[1] || tag.match(/\bdata-server\s*=\s*'([^']+)'/i)?.[1];
+    add(server, dataUrl || href);
+  }
+  for (const m of String(html || '').matchAll(/https?:\/\/[^"'\s<>]*videonode[^"'\s<>]*/gi)) {
+    add(null, m[0].replace(/&quot;.*$/, '').replace(/[);]+$/, ''));
+  }
+  return sortPlayers([...refs.values()]);
+}
+
+export function sortPlayers(players) {
+  return [...players].sort((a, b) => {
+    const rank = (p) => SERVER_ORDER[(p.server || '').toLowerCase()] ?? 9;
+    return rank(a) - rank(b) || String(a.url).localeCompare(String(b.url));
+  });
+}
+
+/** playcdn embed slug: last path segment, query (?cb=3) dropped. */
+export function playCdnSlug(embedUrl) {
+  try {
+    const url = new URL(embedUrl);
+    const parts = url.pathname.split('/').filter(Boolean);
+    return parts.length ? decodeURIComponent(parts[parts.length - 1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Classify an api.php embedUrl into the resolver branch it needs. */
+export function classifyEmbed(embedUrl, refHost) {
+  const raw = String(embedUrl || '');
+  let host = '';
+  try {
+    host = new URL(raw).hostname.toLowerCase();
+  } catch {
+    return 'unknown';
+  }
+  if (host === 'playcdn.de' || host.endsWith('.playcdn.de')) return 'playcdn';
+  if (host.includes('abyssplayer') || host.includes('playhydrax') || host.includes('hydrax')) return 'hydraxAbyss';
+  if (/\.m3u8($|\?)/i.test(raw)) return 'directHls';
+  if ((refHost || '').toLowerCase() === 'hydrax') return 'hydraxAbyss';
+  return 'spa';
+}
+
+/** Parse a master HLS playlist into variants with absolute URLs. */
+export function parseMasterPlaylist(text, baseUrl) {
+  const lines = String(text || '').split(/\r?\n/);
+  const variants = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line.startsWith('#EXT-X-STREAM-INF:')) continue;
+    const bandwidth = Number(line.match(/BANDWIDTH=(\d+)/)?.[1] || 0);
+    const resolution = line.match(/RESOLUTION=([0-9x]+)/i)?.[1] || null;
+    const uriLine = (lines[i + 1] || '').trim();
+    if (!uriLine || uriLine.startsWith('#')) continue;
+    let absolute = uriLine;
+    try {
+      absolute = new URL(uriLine, baseUrl).href;
+    } catch { /* keep raw */ }
+    variants.push({ bandwidth, resolution, url: absolute });
+  }
+  return variants.sort((a, b) => b.bandwidth - a.bandwidth);
+}
+
+/** Keep origin + path + query keys for summaries; truncate signed values. */
+export function redactUrlForSummary(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    const query = [...url.searchParams.entries()]
+      .map(([k, v]) => `${k}=${v.length > 10 ? `${v.slice(0, 6)}…(${v.length})` : v}`)
+      .join('&');
+    return `${url.origin}${url.pathname}${query ? `?${query}` : ''}`;
+  } catch {
+    return String(rawUrl || '');
+  }
+}
+
+function isChallengePage(title, bodyText) {
+  const hay = `${title || ''} ${String(bodyText || '').slice(0, 2000)}`.toLowerCase();
+  return hay.includes('just a moment') || hay.includes('attention required') ||
+    hay.includes('cf-challenge') || hay.includes('checking your browser') ||
+    hay.includes('verify you are human');
+}
+
+// ---------------------------------------------------------------------------
+// Probe driver (only runs when executed directly, not when imported by tests)
+// ---------------------------------------------------------------------------
+
+const REQUEST_LOG_CAP = 600;
+
+function attachNetworkLog(page, log) {
+  const push = (entry) => {
+    if (log.length < REQUEST_LOG_CAP) log.push(entry);
+  };
+  page.on('request', (req) => {
+    let host = '';
+    try { host = new URL(req.url()).host; } catch { /* ignore */ }
+    const headers = req.headers();
+    push({
+      url: req.url(),
+      method: req.method(),
+      resourceType: req.resourceType(),
+      host,
+      referer: headers.referer || headers.Referer || null,
+      origin: headers.origin || headers.Origin || null,
+      contentType: headers['content-type'] || headers['Content-Type'] || null,
+    });
+  });
+  page.on('response', (res) => {
+    for (let i = log.length - 1; i >= 0; i--) {
+      if (log[i].url === res.url() && log[i].status === undefined) {
+        log[i].status = res.status();
+        break;
+      }
+    }
+  });
+  page.on('requestfailed', (req) => {
+    push({ url: req.url(), method: req.method(), failed: req.failure()?.errorText || 'failed' });
+  });
+}
+
+async function verifyPlaylist(request, streamUrl, referer) {
+  const out = { url: streamUrl, fetched: false };
+  try {
+    const res = await request.get(streamUrl, {
+      headers: { Referer: referer, 'User-Agent': USER_AGENT },
+      timeout: 25000,
+    });
+    out.status = res.status();
+    const text = await res.text();
+    out.isPlaylist = text.startsWith('#EXTM3U');
+    out.sampleHead = text.split(/\r?\n/).slice(0, 6).join(' | ').slice(0, 300);
+    if (!out.isPlaylist) return out;
+    out.fetched = true;
+    const variants = parseMasterPlaylist(text, streamUrl);
+    out.kind = variants.length ? 'master' : 'media';
+    out.variants = variants.map((v) => ({
+      bandwidth: v.bandwidth,
+      resolution: v.resolution,
+      url: v.url,
+    }));
+    const target = variants[0]?.url || streamUrl;
+    if (variants.length) {
+      const vRes = await request.get(target, {
+        headers: { Referer: referer, 'User-Agent': USER_AGENT },
+        timeout: 25000,
+      });
+      out.variantStatus = vRes.status();
+      const vText = await vRes.text();
+      const firstSegment = vText.split(/\r?\n/).map((s) => s.trim())
+        .find((s) => s && !s.startsWith('#'));
+      out.variantIsPlaylist = vText.startsWith('#EXTM3U');
+      if (firstSegment && out.variantIsPlaylist) {
+        const segUrl = new URL(firstSegment, target).href;
+        const segRes = await request.get(segUrl, {
+          headers: { Referer: referer, 'User-Agent': USER_AGENT, Range: 'bytes=0-1023' },
+          timeout: 25000,
+        });
+        out.segment = { url: segUrl, status: segRes.status() };
+        out.segmentOk = out.segment.status >= 200 && out.segment.status < 400;
+      }
+    } else {
+      const firstSegment = text.split(/\r?\n/).map((s) => s.trim())
+        .find((s) => s && !s.startsWith('#'));
+      if (firstSegment) {
+        const segUrl = new URL(firstSegment, streamUrl).href;
+        const segRes = await request.get(segUrl, {
+          headers: { Referer: referer, 'User-Agent': USER_AGENT, Range: 'bytes=0-1023' },
+          timeout: 25000,
+        });
+        out.segment = { url: segUrl, status: segRes.status() };
+        out.segmentOk = out.segment.status >= 200 && out.segment.status < 400;
+      }
+    }
+  } catch (error) {
+    out.error = String(error).slice(0, 300);
+  }
+  return out;
+}
+
+/** Let an SPA player (cast/hydrax embed) run, click play, sniff media requests. */
+async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
+  const sniff = {
+    embedUrl,
+    mediaRequests: [],
+    interestingRequests: [],
+    scriptSrcs: [],
+    pageTitle: null,
+    error: null,
+  };
+  const page = await context.newPage();
+  const onRequest = (req) => {
+    const url = req.url();
+    const rec = { url, method: req.method(), resourceType: req.resourceType() };
+    if (/\.m3u8($|\?)/i.test(url) || /\.mp4($|\?)/i.test(url)) sniff.mediaRequests.push(rec);
+    if (/challenge|pow|captcha|attest|verify|api\.php|\/api\//i.test(url)) sniff.interestingRequests.push(rec);
+    if (req.resourceType() === 'script') sniff.scriptSrcs.push(url);
+  };
+  page.on('request', onRequest);
+  try {
+    await page.goto(embedUrl, {
+      waitUntil: 'domcontentloaded',
+      timeout: 35000,
+      referer: `${playerOrigin}/`,
+    });
+  } catch (error) {
+    sniff.error = `goto: ${String(error).slice(0, 240)}`;
+  }
+  try {
+    sniff.pageTitle = await page.title();
+    await page.waitForTimeout(3000);
+    // lk21dl's Chromium capture clicks the player centre once the challenge
+    // has had time to solve; try a real click, then JS play fallbacks.
+    await page.mouse.click(640, 360).catch(() => {});
+    await page.evaluate(() => {
+      try {
+        const icon = document.querySelector('.jw-display-icon-container, .jw-icon-display, .vjs-big-play-button');
+        if (icon) icon.click();
+      } catch { /* ignore */ }
+      try {
+        if (window.jwplayer?.()) { window.jwplayer().setMute(true); window.jwplayer().play(); }
+      } catch { /* ignore */ }
+      try { document.querySelector('video')?.play()?.catch(() => {}); } catch { /* ignore */ }
+    }).catch(() => {});
+    for (let i = 0; i < 48 && sniff.mediaRequests.length === 0; i++) {
+      await page.waitForTimeout(250);
+    }
+    if (sniff.mediaRequests.length === 0) {
+      await page.mouse.click(640, 360).catch(() => {});
+      for (let i = 0; i < 40 && sniff.mediaRequests.length === 0; i++) {
+        await page.waitForTimeout(250);
+      }
+    }
+  } catch (error) {
+    sniff.error = sniff.error || String(error).slice(0, 240);
+  } finally {
+    await page.close().catch(() => {});
+  }
+  sniff.scriptSrcs = [...new Set(sniff.scriptSrcs)].slice(0, 40);
+  return sniff;
+}
+
+async function probeServer(context, player) {
+  const result = {
+    server: (player.server || '').toLowerCase() || null,
+    playerUrl: player.url,
+    ref: parseVideoNodeRef(player.url),
+    apiPhp: null,
+    branch: null,
+    embedUrl: null,
+    finalStream: null,
+    playable: false,
+    notes: [],
+  };
+  const ref = result.ref;
+  if (!ref) {
+    result.notes.push('player URL is not a videonode ref');
+    return result;
+  }
+  result.server = result.server || ref.host;
+
+  // 1) videonode api.php -> embedUrl (same request the Kotlin extractors make)
+  try {
+    const res = await context.request.post(`${ref.origin}/api.php`, {
+      form: { host: ref.host, id: ref.id },
+      headers: {
+        'User-Agent': USER_AGENT,
+        Referer: player.url,
+        Origin: ref.origin,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      timeout: 25000,
+    });
+    const text = await res.text();
+    let embedUrl = null;
+    try {
+      embedUrl = JSON.parse(text)?.embedUrl || null;
+    } catch { /* non-JSON */ }
+    result.apiPhp = { status: res.status(), embedUrl, bodySample: text.slice(0, 200) };
+    if (embedUrl) embedUrl = embedUrl.replace(/\\\//g, '/');
+    result.embedUrl = embedUrl;
+  } catch (error) {
+    result.apiPhp = { error: String(error).slice(0, 300) };
+  }
+  if (!result.embedUrl) {
+    result.notes.push('api.php returned no embedUrl');
+    return result;
+  }
+
+  result.branch = classifyEmbed(result.embedUrl, ref.host);
+  try { result.embedHost = new URL(result.embedUrl).host; } catch { result.embedHost = null; }
+
+  // 2a) P2P (and any playcdn embed): /verify/<slug> -> fileUrl -> playlist/segment
+  if (result.branch === 'playcdn') {
+    const slug = playCdnSlug(result.embedUrl);
+    result.playCdnSlug = slug;
+    try {
+      const verifyOrigin = new URL(result.embedUrl).origin;
+      const res = await context.request.get(`${verifyOrigin}/verify/${encodeURIComponent(slug)}`, {
+        headers: {
+          'User-Agent': USER_AGENT,
+          Referer: result.embedUrl,
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        timeout: 25000,
+      });
+      const text = await res.text();
+      let fileUrl = null;
+      let status = null;
+      try {
+        const json = JSON.parse(text);
+        status = json?.status || null;
+        fileUrl = json?.fileUrl ? String(json.fileUrl).replace(/\\\//g, '/') : null;
+      } catch { /* non-JSON */ }
+      result.verify = { status: res.status(), jsonStatus: status, fileUrl, bodySample: text.slice(0, 200) };
+      if (fileUrl) {
+        result.finalStream = await verifyPlaylist(context.request, fileUrl, `${verifyOrigin}/`);
+        result.playable = Boolean(result.finalStream.fetched && (result.finalStream.segmentOk || !result.finalStream.segment));
+      } else {
+        result.notes.push('verify returned no fileUrl');
+      }
+    } catch (error) {
+      result.verify = { error: String(error).slice(0, 300) };
+    }
+    return result;
+  }
+
+  // 2b) Direct HLS embed
+  if (result.branch === 'directHls') {
+    result.finalStream = await verifyPlaylist(
+      context.request, result.embedUrl, `${ref.origin}/`);
+    result.playable = Boolean(result.finalStream.fetched);
+    return result;
+  }
+
+  // 2c) SPA embed (cast HD player / hydrax): drive Chromium and sniff media
+  const sniff = await sniffSpaPlayer(context, result.embedUrl, ref.origin);
+  result.browserSniff = sniff;
+  const master = sniff.mediaRequests.find((r) => /master\.m3u8/i.test(r.url))
+    || sniff.mediaRequests.find((r) => /\.m3u8($|\?)/i.test(r.url));
+  const mp4 = sniff.mediaRequests.find((r) => /\.mp4($|\?)/i.test(r.url));
+  if (master) {
+    result.finalStream = await verifyPlaylist(context.request, master.url, result.embedUrl);
+  } else if (mp4) {
+    result.finalStream = { url: mp4.url, kind: 'mp4' };
+    try {
+      const res = await context.request.get(mp4.url, {
+        headers: { Referer: result.embedUrl, 'User-Agent': USER_AGENT, Range: 'bytes=0-1023' },
+        timeout: 25000,
+      });
+      result.finalStream.status = res.status();
+      result.playable = res.status() >= 200 && res.status() < 400;
+    } catch (error) {
+      result.finalStream.error = String(error).slice(0, 300);
+    }
+  } else {
+    result.notes.push('no .m3u8/.mp4 media request sniffed from SPA player (see browserSniff)');
+  }
+  if (result.finalStream && result.finalStream.fetched !== undefined) {
+    result.playable = Boolean(result.finalStream.fetched &&
+      (result.finalStream.segmentOk || !result.finalStream.segment));
+  }
+  return result;
+}
+
+async function main() {
+  const targetUrl = (process.env.LK21_PROBE_URL || DEFAULT_PROBE_URL).trim();
+  const outputPath = process.env.LK21_PROBE_OUTPUT || 'lk21-stream-probe.json';
+  const strict = process.env.LK21_PROBE_STRICT === '1';
+
+  const report = {
+    inspectedAt: new Date().toISOString(),
+    browser: 'Chromium via Playwright',
+    targetUrl,
+    detailPage: null,
+    servers: [],
+    verdict: {},
+    blocked: false,
+  };
+
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({
+    userAgent: USER_AGENT,
+    viewport: { width: 1280, height: 720 },
+  });
+  const networkLog = [];
+
+  try {
+    const page = await context.newPage();
+    attachNetworkLog(page, networkLog);
+
+    let status = null;
+    try {
+      const response = await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
+      status = response?.status() ?? null;
+    } catch (error) {
+      report.detailPage = { url: targetUrl, error: String(error).slice(0, 400) };
+    }
+    await page.waitForTimeout(1200).catch(() => {});
+
+    const dom = await page.evaluate(() => {
+      const players = [];
+      const seen = new Set();
+      const add = (server, url, text) => {
+        if (!url || seen.has(url)) return;
+        seen.add(url);
+        players.push({ server, url, text: (text || '').trim().slice(0, 80) });
+      };
+      document.querySelectorAll('#player-list a[data-server], #player-list a, a[data-server]').forEach((a) => {
+        add(
+          (a.getAttribute('data-server') || '').toLowerCase() || null,
+          a.getAttribute('data-url') || a.href || null,
+          a.textContent || '',
+        );
+      });
+      document.querySelectorAll('#player-select option').forEach((o) => {
+        add((o.getAttribute('data-server') || '').toLowerCase() || null, o.value || null, o.textContent || '');
+      });
+      const main = document.querySelector(
+        'iframe#main-player, iframe[src*="videonode"], iframe[src*="/iframe3/"]',
+      );
+      return {
+        title: document.title || '',
+        players,
+        mainPlayer: main ? (main.getAttribute('src') || main.src || null) : null,
+        bodyTextSample: (document.body?.innerText || '').slice(0, 1500),
+        bodyHtmlSample: (document.documentElement?.outerHTML || '').slice(0, 4000),
+      };
+    }).catch(() => null);
+
+    let players = dom?.players || [];
+    if (!players.length) {
+      const html = await page.content().catch(() => '');
+      players = extractPlayerRefsFromHtml(html);
+      report.detailPage = { ...(report.detailPage || {}), playersFromHtmlFallback: players.length };
+    }
+    players = sortPlayers(players);
+    report.blocked = Boolean(dom && isChallengePage(dom.title, dom.bodyTextSample));
+    report.detailPage = {
+      ...(report.detailPage || {}),
+      url: targetUrl,
+      status,
+      finalUrl: page.url(),
+      title: dom?.title || null,
+      mainPlayer: dom?.mainPlayer || null,
+      players,
+    };
+    console.log(`Detail page: HTTP ${status ?? 'n/a'} -> ${page.url()} | players=${players.length} | blocked=${report.blocked}`);
+
+    if (report.blocked) {
+      report.verdict = { note: 'detail page served an anti-bot challenge; player list unavailable from this IP' };
+    } else {
+      for (const player of players.slice(0, 6)) {
+        const result = await probeServer(context, player);
+        report.servers.push(result);
+        console.log(
+          `${result.server || '?'}: branch=${result.branch || 'n/a'} embed=${result.embedHost || 'n/a'} ` +
+          `final=${result.finalStream ? redactUrlForSummary(result.finalStream.url) : 'none'} playable=${result.playable}`,
+        );
+      }
+      for (const server of report.servers) {
+        report.verdict[server.server || 'unknown'] = server.playable;
+      }
+    }
+
+    report.networkInteresting = networkLog.filter((e) =>
+      /\.m3u8($|\?)/i.test(e.url || '') || /api\.php|\/verify\//i.test(e.url || '') ||
+      /challenge|pow|captcha|attest/i.test(e.url || ''));
+    await page.close().catch(() => {});
+  } catch (error) {
+    report.error = String(error).slice(0, 500);
+    console.error(`Probe driver error: ${report.error}`);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+
+  await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`);
+  const playableCount = report.servers.filter((s) => s.playable).length;
+  console.log(`Probe done: ${playableCount}/${report.servers.length} discovered servers playable; report at ${outputPath}`);
+
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const rows = report.servers.map((s) => {
+      const variants = s.finalStream?.variants?.length
+        ? s.finalStream.variants.map((v) => v.resolution || v.bandwidth || '?').join(', ')
+        : '—';
+      return `| ${s.server || '?'} | ${s.branch || 'n/a'} (${s.embedHost || '—'}) | ${s.finalStream ? redactUrlForSummary(s.finalStream.url) : 'none'} | ${variants} | ${s.playable ? '✅ yes' : '❌ no'} |`;
+    });
+    const summary = [
+      '## LK21 stream probe (Chromium)',
+      '',
+      `- Target: ${targetUrl}`,
+      `- Inspected at: ${report.inspectedAt}`,
+      `- Detail page HTTP: ${report.detailPage?.status ?? 'n/a'} (final: ${report.detailPage?.finalUrl || 'n/a'})`,
+      `- Anti-bot challenge observed: ${report.blocked ? '**yes — this IP was blocked/challenged**' : 'no'}`,
+      '',
+      '| Server | Branch (embed host) | Final stream | Variants | Playable |',
+      '| --- | --- | --- | --- | --- |',
+      ...rows,
+      '',
+      playableCount === 0 && report.servers.length === 0
+        ? 'No servers resolved — see the uploaded JSON artifact for the full network log.'
+        : `${playableCount}/${report.servers.length} discovered servers resolved to a playable stream. Full URLs, headers and sniffed requests are in the JSON artifact.`,
+      '',
+    ].join('\n');
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+  }
+
+  if (strict && (report.blocked || report.servers.some((s) => !s.playable) || report.servers.length === 0)) {
+    console.error('LK21_PROBE_STRICT=1 and not every discovered server is playable — failing.');
+    process.exitCode = 1;
+  }
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  await main();
+}
