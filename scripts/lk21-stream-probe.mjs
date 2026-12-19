@@ -449,6 +449,16 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
         const postData = req.postData();
         if (postData) rec.postDataSample = postData.slice(0, 300);
       } catch { /* no body */ }
+      if (/playback|captcha|attest|challenge/.test(url)) {
+        try {
+          const all = req.headers();
+          const picked = {};
+          for (const [k, v] of Object.entries(all)) {
+            if (/^x-embed|^x-captcha|^origin$|^referer$/i.test(k)) picked[k] = String(v).slice(0, 160);
+          }
+          if (Object.keys(picked).length) rec.headersSample = picked;
+        } catch { /* headers unavailable */ }
+      }
       sniff.interestingRequests.push(rec);
     }
     if (req.resourceType() === 'script') sniff.scriptSrcs.push(url);
@@ -528,7 +538,7 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
  * Kotlin CastResolver delegates to): challenge -> ECDSA attest -> captcha
  * PoW -> verify -> sealed playback. Returns a summary record; never throws.
  */
-async function probeByseHttp(context, embedUrl) {
+async function probeByseHttp(context, embedUrl, playerOrigin) {
   const out = { attempted: false };
   const match = String(embedUrl || '').match(/^https?:\/\/([^/]+)\/e\/([A-Za-z0-9_-]+)(?:[?#]|$)/);
   if (!match) return out;
@@ -645,15 +655,31 @@ async function probeByseHttp(context, embedUrl) {
     }
     if (!captchaToken) { out.steps = steps; out.error = `verify failed for both algos: ${JSON.stringify(out.powAttempts).slice(0, 200)}`; return out; }
 
-    const playbackRes = await call('POST', `/api/videos/${code}/embed/playback`, { fingerprint }, {
-      'X-Captcha-Token': captchaToken,
-      'X-Embed-Origin': host,
-      'X-Embed-Referer': embedUrl,
-      'X-Embed-Parent': embedUrl,
-    });
-    steps.playback = playbackRes.status;
-    const playback = playbackRes.json?.playback;
-    if (!playback) { out.steps = steps; out.error = `playback missing: ${playbackRes.text.slice(0, 160)}`; return out; }
+    // The server gates playback on the embedding origin: the embed host
+    // itself (mfw09.org) is rejected with "embedding from <host> is not
+    // allowed for this video". The parent player origin (videonode) is the
+    // allowed embedder, so try it (bare host and full origin) before the
+    // embed host itself. Each attempt is cheap; stop at the first sealed
+    // payload.
+    const playerHost = (() => { try { return new URL(playerOrigin).host; } catch { return ''; } })();
+    const originCandidates = [
+      ...(playerHost ? [playerHost, playerOrigin] : []),
+      host,
+    ];
+    out.playbackAttempts = [];
+    let playback = null;
+    for (const origin of originCandidates) {
+      const playbackRes = await call('POST', `/api/videos/${code}/embed/playback`, { fingerprint }, {
+        'X-Captcha-Token': captchaToken,
+        'X-Embed-Origin': origin,
+        'X-Embed-Referer': embedUrl,
+        'X-Embed-Parent': embedUrl,
+      });
+      steps.playback = playbackRes.status;
+      out.playbackAttempts.push({ origin, status: playbackRes.status, error: playbackRes.json?.error || playbackRes.json?.reason || '' });
+      if (playbackRes.json?.playback) { playback = playbackRes.json.playback; break; }
+    }
+    if (!playback) { out.steps = steps; out.error = `playback missing after ${out.playbackAttempts.length} attempts`; return out; }
     const version = parseInt(playback.version, 10);
     const parts = playback.key_parts || [];
     const key = Buffer.concat([
@@ -795,10 +821,10 @@ async function probeServer(context, player) {
     notice(`http-replay server=${result.server} FAILED ${String(error).slice(0, 200)}`);
   }
 
-  const byseHttp = await probeByseHttp(context, result.embedUrl);
+  const byseHttp = await probeByseHttp(context, result.embedUrl, ref.origin);
   if (byseHttp.attempted) {
     result.byseHttp = byseHttp;
-    notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} powAlgo=${byseHttp.powAlgo || 'none'} powNonce=${byseHttp.powNonceSample || 'n/a'} attempts=${JSON.stringify(byseHttp.powAttempts || {})} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
+    notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} powAlgo=${byseHttp.powAlgo || 'none'} powNonce=${byseHttp.powNonceSample || 'n/a'} attempts=${JSON.stringify(byseHttp.powAttempts || {})} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} pbAttempts=${JSON.stringify(byseHttp.playbackAttempts || [])} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
     if (byseHttp.playable && byseHttp.sources?.[0]) {
       const verified = await verifyPlaylist(context.request, byseHttp.sources[0].url, `https://${byseHttp.host}/`);
       result.byseHttp.verified = verified;
@@ -819,6 +845,9 @@ async function probeServer(context, player) {
   if (apiPart) notice(`byse-sniff-api server=${result.server} ${apiPart}`.slice(0, 1900));
   const powSnippets = extractPowSnippets(sniff.powText);
   if (powSnippets) notice(`byse-pow-js server=${result.server} len=${(sniff.powText || '').length} ${redactLongTokens(powSnippets)}`.slice(0, 1900));
+  const hdrRec = (sniff.interestingRequests || []).find((r) => /playback/i.test(r.url) && r.headersSample)
+    || (sniff.interestingRequests || []).find((r) => r.headersSample);
+  if (hdrRec) notice(`byse-hdrs server=${result.server} ${hostPath(hdrRec.url)} ${JSON.stringify(hdrRec.headersSample)}`.slice(0, 1900));
   const master = sniff.mediaRequests.find((r) => /master\.m3u8/i.test(r.url))
     || sniff.mediaRequests.find((r) => /\.m3u8($|\?)/i.test(r.url));
   const mp4 = sniff.mediaRequests.find((r) => /\.mp4($|\?)/i.test(r.url));
