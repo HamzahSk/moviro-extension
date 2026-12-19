@@ -569,18 +569,19 @@ async function upsertPrComment(report) {
           headers,
           body: JSON.stringify({ body }),
         });
-        console.log(`Updated LK21 probe PR comment (HTTP ${patchRes.status})`);
+        console.log(`::warning::Updated LK21 probe PR comment (HTTP ${patchRes.status})`);
         return;
       }
+      console.log(`::warning::LK21 probe comment list HTTP ${listRes.status}, creating new comment`);
     }
     const postRes = await fetch(`https://api.github.com/repos/${repo}/issues/${prNumber}/comments`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ body }),
     });
-    console.log(`Posted LK21 probe PR comment (HTTP ${postRes.status})`);
+    console.log(`::warning::Posted LK21 probe PR comment (HTTP ${postRes.status})`);
   } catch (error) {
-    console.log(`PR comment skipped: ${String(error).slice(0, 200)}`);
+    console.log(`::warning::PR comment skipped: ${String(error).slice(0, 200)}`);
   }
 }
 
@@ -694,7 +695,7 @@ async function main() {
     }
     players = sortPlayers(players);
 
-    if (!players.length && !dom) {
+    if (!players.length) {
       // The detail host refused this IP outright (instant TLS/connection
       // failure is typical for datacenter runners). Try mirror hosts for the
       // same slug, then the public fixture players, so the videonode ->
@@ -738,7 +739,7 @@ async function main() {
     console.log(`Detail page: HTTP ${status ?? 'n/a'} -> ${page.url()} | players=${players.length} | blocked=${report.blocked}`);
     notice(`detail HTTP=${status ?? 'n/a'} finalUrl=${page.url()} players=${players.map((p) => p.server || '?').join(',') || 'none'} blocked=${report.blocked} error=${report.detailPage?.error || 'none'}`);
 
-    if (report.blocked) {
+    if (!players.length) {
       report.verdict = { note: 'detail page served an anti-bot challenge; player list unavailable from this IP' };
     } else {
       for (const player of players.slice(0, 6)) {
