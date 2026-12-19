@@ -17,6 +17,7 @@ import {
   leadingZeroBitsOfBytes,
   solvePow,
   solvePowSha256,
+  extractPowSnippets,
   b64urlEncode,
   b64urlDecode,
 } from '../scripts/lk21-stream-probe.mjs';
@@ -125,6 +126,15 @@ test('sha256 pow solver meets its difficulty', () => {
   const solution = solvePowSha256('test-nonce', 10);
   assert.match(String(solution), /^\d+$/);
   assert.equal(solvePowSha256('anything', 0), '0');
+});
+
+test('extractPowSnippets surfaces the solver code windows', () => {
+  const fake = `${'x'.repeat(500)}function solve(nonce,difficulty){let s=0;while(!ok(sha256(nonce+":"+s)))s++;return solution=s}${'y'.repeat(500)}`;
+  const snippets = extractPowSnippets(fake);
+  assert.match(snippets, /nonce/);
+  assert.match(snippets, /solution/);
+  assert.equal(extractPowSnippets(''), '');
+  assert.equal(extractPowSnippets(null), '');
 });
 
 test('b64url round-trips without padding', () => {

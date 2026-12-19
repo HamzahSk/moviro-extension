@@ -275,6 +275,29 @@ export function solvePow(nonce, difficulty, maxMillis = 15000) {
   }
 }
 
+/**
+ * Pull the interesting windows out of a (minified) PoW bundle: code around
+ * nonce/difficulty/solution/pow_token mentions, so the exact hash input
+ * format can be read from the live frontend build.
+ */
+export function extractPowSnippets(text, maxWindows = 5) {
+  const src = String(text || '').slice(0, 300000);
+  if (!src) return '';
+  const hits = [];
+  const re = /nonce|difficulty|solution|pow_token|powToken|leading|sha256|digest/i;
+  let m;
+  while ((m = re.exec(src)) && hits.length < 40) hits.push(m.index);
+  const windows = [];
+  for (const idx of hits) {
+    const start = Math.max(0, idx - 170);
+    const end = Math.min(src.length, idx + 230);
+    if (windows.some((w) => idx >= w.start && idx <= w.end)) continue;
+    windows.push({ start, end, text: src.slice(start, end) });
+    if (windows.length >= maxWindows) break;
+  }
+  return windows.map((w) => w.text.replace(/\s+/g, ' ')).join(' … ');
+}
+
 function aesGcmDecrypt(key, iv, payload) {
   const tag = payload.subarray(payload.length - 16);
   const data = payload.subarray(0, payload.length - 16);
@@ -393,6 +416,8 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
     mediaRequests: [],
     interestingRequests: [],
     interestingResponses: [],
+    apiResponses: [],
+    powText: null,
     scriptSrcs: [],
     pageTitle: null,
     error: null,
@@ -414,6 +439,15 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
   page.on('request', onRequest);
   page.on('response', (res) => {
     const url = res.url();
+    if (/\/pow-[^/]+\.js(?:\?|$)/i.test(url) && !sniff.powText) {
+      res.text().then((body) => { sniff.powText = String(body || ''); }).catch(() => {});
+      return;
+    }
+    if (/access\/(challenge|attest)|\/embed\/(captcha|playback)/i.test(url)) {
+      const entry = { tail: url.split('/').slice(-2).join('/').split('?')[0], status: res.status(), bodySample: '' };
+      sniff.apiResponses.push(entry);
+      res.text().then((body) => { entry.bodySample = String(body || '').slice(0, 380); }).catch(() => {});
+    }
     if (!/challenge|pow|captcha|attest|verify|api\.php|\/api\//i.test(url)) return;
     if (sniff.interestingResponses.length >= 12) return;
     const entry = { url, status: res.status() };
@@ -565,6 +599,7 @@ async function probeByseHttp(context, embedUrl) {
       const powNonce = captcha.json?.pow_nonce;
       const difficulty = captcha.json?.pow_difficulty || 0;
       out.powDifficulty = difficulty;
+      out.powNonceSample = String(powNonce || '').slice(0, 24);
       if (!powToken || !powNonce) {
         out.powAttempts[algo] = { error: `captcha fields missing: ${captcha.text.slice(0, 120)}` };
         continue;
@@ -739,7 +774,7 @@ async function probeServer(context, player) {
   const byseHttp = await probeByseHttp(context, result.embedUrl);
   if (byseHttp.attempted) {
     result.byseHttp = byseHttp;
-    notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} powAlgo=${byseHttp.powAlgo || 'none'} attempts=${JSON.stringify(byseHttp.powAttempts || {})} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
+    notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} powAlgo=${byseHttp.powAlgo || 'none'} powNonce=${byseHttp.powNonceSample || 'n/a'} attempts=${JSON.stringify(byseHttp.powAttempts || {})} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
     if (byseHttp.playable && byseHttp.sources?.[0]) {
       const verified = await verifyPlaylist(context.request, byseHttp.sources[0].url, `https://${byseHttp.host}/`);
       result.byseHttp.verified = verified;
@@ -755,6 +790,11 @@ async function probeServer(context, player) {
     .map((r) => `${r.status} ${hostPath(r.url)} body=${redactLongTokens(r.bodySample || '')}`).join('; ');
   const mediaPart = sniff.mediaRequests.slice(0, 4).map((r) => `${r.method} ${redactUrlForSummary(r.url)}`).join('; ');
   notice(`sniff-detail server=${result.server} title=${sniff.pageTitle || 'n/a'} error=${sniff.error || 'none'} scripts=${sniff.scriptSrcs.slice(0, 10).map(hostPath).join(',')} REQ[${reqPart}] RES[${resPart}] MEDIA[${mediaPart}]`.slice(0, 1900));
+  const apiPart = (sniff.apiResponses || [])
+    .map((r) => `${r.tail} ${r.status} ${redactLongTokens(r.bodySample || '')}`).join(' | ');
+  if (apiPart) notice(`byse-sniff-api server=${result.server} ${apiPart}`.slice(0, 1900));
+  const powSnippets = extractPowSnippets(sniff.powText);
+  if (powSnippets) notice(`byse-pow-js server=${result.server} len=${(sniff.powText || '').length} ${redactLongTokens(powSnippets)}`.slice(0, 1900));
   const master = sniff.mediaRequests.find((r) => /master\.m3u8/i.test(r.url))
     || sniff.mediaRequests.find((r) => /\.m3u8($|\?)/i.test(r.url));
   const mp4 = sniff.mediaRequests.find((r) => /\.mp4($|\?)/i.test(r.url));
