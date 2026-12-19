@@ -445,18 +445,40 @@ async function probeServer(context, player) {
   }
 
   // 2c) SPA embed (cast HD player / hydrax): drive Chromium and sniff media
+  // Pure-HTTP replay of the Byse-family endpoints (mirrors the Kotlin
+  // layers): bare playback, challenge, and the embed settings/details the
+  // SPA itself calls. One bundled notice — many small annotations get
+  // dropped by the runner once a job emits too many.
+  try {
+    const embed = new URL(result.embedUrl);
+    const code = embed.pathname.split('/').filter(Boolean).pop();
+    const host = embed.host;
+    const replay = async (label, promise) => {
+      const res = await promise.catch((e) => ({ status: () => `err:${String(e).slice(0, 80)}`, text: async () => '' }));
+      const body = redactLongTokens(await res.text().catch(() => '')).slice(0, 500);
+      return `${label}[${res.status()} ${body}]`;
+    };
+    const h = { 'User-Agent': USER_AGENT, Referer: result.embedUrl, Accept: 'application/json, text/plain, */*' };
+    const parts = [];
+    parts.push(await replay('bare', context.request.get(`https://${host}/api/videos/${code}/`, { headers: h, timeout: 20000 })));
+    parts.push(await replay('challenge', context.request.post(`https://${host}/api/videos/access/challenge`, {
+      data: '{}', headers: { ...h, 'Content-Type': 'application/json' }, timeout: 20000,
+    })));
+    parts.push(await replay('settings', context.request.get(`https://${host}/api/videos/${code}/embed/settings`, { headers: h, timeout: 20000 })));
+    parts.push(await replay('details', context.request.get(`https://${host}/api/videos/${code}/embed/details`, { headers: h, timeout: 20000 })));
+    notice(`http-replay server=${result.server} ${parts.join(' ').slice(0, 1900)}`);
+  } catch (error) {
+    notice(`http-replay server=${result.server} FAILED ${String(error).slice(0, 200)}`);
+  }
+
   const sniff = await sniffSpaPlayer(context, result.embedUrl, ref.origin);
   result.browserSniff = sniff;
-  notice(`sniff server=${result.server} title=${sniff.pageTitle || 'n/a'} error=${sniff.error || 'none'} scripts=${sniff.scriptSrcs.slice(0, 12).map(hostPath).join(',')}`);
-  for (const r of sniff.interestingRequests.slice(0, 10)) {
-    notice(`sniff-req server=${result.server} ${r.method} ${hostPath(r.url)} body=${redactLongTokens(r.postDataSample || '')}`);
-  }
-  for (const r of (sniff.interestingResponses || []).slice(0, 10)) {
-    notice(`sniff-res server=${result.server} ${r.status} ${hostPath(r.url)} body=${redactLongTokens(r.bodySample || '')}`);
-  }
-  for (const r of sniff.mediaRequests.slice(0, 6)) {
-    notice(`sniff-media server=${result.server} ${r.method} ${redactUrlForSummary(r.url)}`);
-  }
+  const reqPart = sniff.interestingRequests.slice(0, 10)
+    .map((r) => `${r.method} ${hostPath(r.url)}${r.postDataSample ? ` body=${redactLongTokens(r.postDataSample)}` : ''}`).join('; ');
+  const resPart = (sniff.interestingResponses || []).slice(0, 8)
+    .map((r) => `${r.status} ${hostPath(r.url)} body=${redactLongTokens(r.bodySample || '')}`).join('; ');
+  const mediaPart = sniff.mediaRequests.slice(0, 4).map((r) => `${r.method} ${redactUrlForSummary(r.url)}`).join('; ');
+  notice(`sniff-detail server=${result.server} title=${sniff.pageTitle || 'n/a'} error=${sniff.error || 'none'} scripts=${sniff.scriptSrcs.slice(0, 10).map(hostPath).join(',')} REQ[${reqPart}] RES[${resPart}] MEDIA[${mediaPart}]`.slice(0, 1900));
   const master = sniff.mediaRequests.find((r) => /master\.m3u8/i.test(r.url))
     || sniff.mediaRequests.find((r) => /\.m3u8($|\?)/i.test(r.url));
   const mp4 = sniff.mediaRequests.find((r) => /\.mp4($|\?)/i.test(r.url));
