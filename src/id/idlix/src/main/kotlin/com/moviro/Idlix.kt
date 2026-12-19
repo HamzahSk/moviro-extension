@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 class Idlix : MainAPI() {
-    override var mainUrl = "https://z3.idlixku.com"
+    override var mainUrl = "https://z4.idlixku.com"
     override var name = "Idlix"
     override val hasMainPage = true
     override var lang = "id"
@@ -60,8 +60,8 @@ class Idlix : MainAPI() {
      * The BACKUP_HOSTS stay put and answer with a 301 to the current domain, so read the Location
      * of the first one that answers (without following it) and switch mainUrl to that host.
      * Checked at most once per MAIN_URL_CHECK_MS; when no backup can be reached (a provider may
-     * block one of them), the last known domain stays. Stored links from an older domain keep
-     * working: load and loadLinks only use their slug.
+     * block one of them), the last known domain stays. Detail links on a known Idlix mirror are
+     * preferred, so an old stored link can still select the mirror it came from.
      */
     private suspend fun ensureMainUrl() {
         if (System.currentTimeMillis() - mainUrlCheckedAt < MAIN_URL_CHECK_MS) return
@@ -90,27 +90,47 @@ class Idlix : MainAPI() {
         }.onFailure { Log.d(TAG, "backup $backup failed: $it") }.getOrNull()
         val target = location?.toHttpUrlOrNull()
         val toBackup = target != null && BACKUP_HOSTS.any { target.host == it || target.host.endsWith(".$it") }
-        if (target == null || toBackup) {
-            Log.d(TAG, "backup $backup gave no redirect to a mirror")
+        if (target == null || toBackup || !isIdlixHost(target.host)) {
+            Log.d(TAG, "backup $backup gave no redirect to a trusted Idlix mirror")
             return null
         }
         return target
     }
 
-    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        ensureMainUrl()
-        val sections = listOfNotNull(
-            getApiSection("Movies", page, "api/movies"),
-            getApiSection("TV Series", page, "api/series"),
-        )
-        return newHomePageResponse(sections)
+    /** Prefer the mirror from a clicked detail link (for example z4) over a stale hard-coded host. */
+    private fun adoptMirrorFrom(url: String) {
+        val candidate = url.toHttpUrlOrNull() ?: return
+        if (candidate.isHttps && isIdlixHost(candidate.host)) {
+            val origin = "${candidate.scheme}://${candidate.host}"
+            if (origin != mainUrl) {
+                Log.d(TAG, "using mirror from content URL: $mainUrl -> $origin")
+                mainUrl = origin
+                mainUrlCheckedAt = System.currentTimeMillis()
+            }
+        }
     }
 
-    private suspend fun getApiSection(name: String, page: Int, apiPath: String): HomePageList? {
-        val resp = app.get("$mainUrl/$apiPath?page=$page&limit=24", headers = apiHeaders, interceptor = cfKiller)
-        val text = resp.text
-        val data = try { JSONObject(text).optJSONArray("data") } catch (e: Exception) { return null }
-        if (data == null) return null
+    private fun isIdlixHost(host: String): Boolean =
+        host == "idlixku.com" || host.endsWith(".idlixku.com")
+
+    override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
+        ensureMainUrl()
+        if (page > MAX_CATALOG_PAGE) return newHomePageResponse(emptyList(), hasNext = false)
+        val movies = getApiSection("Movies", page, "api/movies")
+        val series = getApiSection("TV Series", page, "api/series")
+        val sections = listOfNotNull(movies?.section, series?.section)
+        val hasNext = page < MAX_CATALOG_PAGE && (movies?.hasNext == true || series?.hasNext == true)
+        return newHomePageResponse(sections, hasNext = hasNext)
+    }
+
+    private data class ApiSectionPage(val section: HomePageList, val hasNext: Boolean)
+
+    private suspend fun getApiSection(name: String, page: Int, apiPath: String): ApiSectionPage? {
+        val resp = runCatching {
+            app.get("$mainUrl/$apiPath?page=$page&limit=$CATALOG_PAGE_SIZE", headers = apiHeaders, interceptor = cfKiller)
+        }.getOrNull() ?: return null
+        val root = try { JSONObject(resp.text) } catch (_: Exception) { return null }
+        val data = root.optJSONArray("data") ?: return null
         val items = (0 until data.length()).mapNotNull { i ->
             val item = data.optJSONObject(i) ?: return@mapNotNull null
             val slug = item.optString("slug", "")
@@ -136,7 +156,21 @@ class Idlix : MainAPI() {
                     this.posterUrl = poster; this.score = Score.from10(voteAvg)
                 }
         }
-        return if (items.isEmpty()) null else HomePageList(name, items)
+        if (items.isEmpty()) return null
+        val pageInfo = root.optJSONObject("pagination") ?: root.optJSONObject("meta") ?: root.optJSONObject("pageInfo")
+        val explicitHasNext = sequenceOf(root, pageInfo)
+            .filterNotNull()
+            .mapNotNull { obj ->
+                when {
+                    obj.has("hasNext") -> obj.optBoolean("hasNext")
+                    obj.has("hasMore") -> obj.optBoolean("hasMore")
+                    obj.has("nextPage") -> obj.opt("nextPage")?.let { it != JSONObject.NULL && it.toString().isNotBlank() }
+                    else -> null
+                }
+            }
+            .firstOrNull()
+        val hasNext = explicitHasNext ?: data.length() >= CATALOG_PAGE_SIZE
+        return ApiSectionPage(HomePageList(name, items), hasNext)
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
@@ -174,6 +208,7 @@ class Idlix : MainAPI() {
     }
 
     override suspend fun load(url: String): LoadResponse {
+        adoptMirrorFrom(url)
         ensureMainUrl()
         val isSeries = url.contains("/series/")
         val slug = if (isSeries) {
@@ -354,6 +389,7 @@ class Idlix : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
+        adoptMirrorFrom(data.substringBefore("#"))
         ensureMainUrl()
         if (tryLoadFromApi(data, subtitleCallback, callback)) return true
         if (tryLoadFromWebView(data, subtitleCallback, callback)) return true
@@ -762,7 +798,7 @@ class Idlix : MainAPI() {
         val userAgent: String?,
         val cookie: String?
     ) {
-        val pathPrefix: String = masterUrl.encodedPath.substringBeforeLast("/") + "/"
+        @Volatile var pathPrefix: String = masterUrl.encodedPath.substringBeforeLast("/") + "/"
         @Volatile var query: String = masterUrl.encodedQuery.orEmpty()
         var lastRefreshAt = 0L
 
@@ -864,6 +900,7 @@ class Idlix : MainAPI() {
         }
         val newPrefix = newUrl.encodedPath.substringBeforeLast("/") + "/"
         if (newPrefix != session.pathPrefix) Log.d(TAG, "token refresh moved the stream to $newPrefix")
+        session.pathPrefix = newPrefix
         session.query = newUrl.encodedQuery.orEmpty()
         session.forcedExpiry = Long.MAX_VALUE
         Log.d(TAG, "stream token refreshed, expires at ${session.expiresAt}")
@@ -953,6 +990,8 @@ class Idlix : MainAPI() {
         // Stable addresses that redirect (301) to the current mirror domain, tried in this order.
         private val BACKUP_HOSTS = listOf("idlixian.com", "idlix.com")
         private const val MAIN_URL_CHECK_MS = 30 * 60 * 1000L
+        private const val CATALOG_PAGE_SIZE = 24
+        private const val MAX_CATALOG_PAGE = 1000
 
         // Lets the hidden WebView be inspected over adb (chrome://inspect) while testing.
         private const val DEBUG_WEBVIEW = false
