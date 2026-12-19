@@ -26,6 +26,15 @@ const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const SERVER_ORDER = { p2p: 0, cast: 1, hydrax: 2 };
 
+// Player ids from the public lk21-cli test fixtures (movie_detail.html).
+// Used only when the detail host refuses this IP outright, so the downstream
+// videonode/playcdn/cast chains are still exercised end to end.
+const FIXTURE_PLAYERS = [
+  { server: 'p2p', url: 'https://videonode.de/iframe3/p2p/2mUBBmhmPEAKpgUEf8yPYg' },
+  { server: 'cast', url: 'https://videonode.de/iframe3/cast/2rlvShgwrGEbqB7yEyDIbA' },
+  { server: 'hydrax', url: 'https://videonode.de/iframe3/hydrax/E_vdW8gguInZ_bFcLB3nbw' },
+];
+
 // ---------------------------------------------------------------------------
 // Pure helpers (unit-tested in tests/lk21-stream-probe.test.mjs)
 // ---------------------------------------------------------------------------
@@ -383,11 +392,13 @@ async function probeServer(context, player) {
   }
   if (!result.embedUrl) {
     result.notes.push('api.php returned no embedUrl');
+    notice(`server=${result.server} api.php FAILED status=${result.apiPhp?.status ?? 'n/a'} error=${result.apiPhp?.error || 'none'} body=${redactLongTokens(result.apiPhp?.bodySample || '')}`);
     return result;
   }
 
   result.branch = classifyEmbed(result.embedUrl, ref.host);
   try { result.embedHost = new URL(result.embedUrl).host; } catch { result.embedHost = null; }
+  notice(`server=${result.server} api.php HTTP=${result.apiPhp?.status ?? 'n/a'} embedHost=${result.embedHost} branch=${result.branch} embed=${redactUrlForSummary(result.embedUrl)}`);
 
   // 2a) P2P (and any playcdn embed): /verify/<slug> -> fileUrl -> playlist/segment
   if (result.branch === 'playcdn') {
@@ -573,6 +584,38 @@ async function upsertPrComment(report) {
   }
 }
 
+/** Open a detail/mirror page in a fresh tab and pull its player list. */
+async function extractPlayersFromPage(context, url) {
+  const page = await context.newPage();
+  try {
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 35000 }).catch(() => null);
+    await page.waitForTimeout(800).catch(() => {});
+    const players = await page.evaluate(() => {
+      const found = [];
+      const seen = new Set();
+      const add = (server, u) => {
+        if (!u || seen.has(u)) return;
+        seen.add(u);
+        found.push({ server, url: u });
+      };
+      document.querySelectorAll('#player-list a, a[data-server]').forEach((a) => {
+        add((a.getAttribute('data-server') || '').toLowerCase() || null, a.getAttribute('data-url') || a.href || null);
+      });
+      document.querySelectorAll('#player-select option').forEach((o) => {
+        add((o.getAttribute('data-server') || '').toLowerCase() || null, o.value || null);
+      });
+      const main = document.querySelector('iframe#main-player, iframe[src*="videonode"]');
+      if (main) add(null, main.getAttribute('src') || main.src || null);
+      return found;
+    }).catch(() => []);
+    if (players.length) return { status: response?.status() ?? null, players: sortPlayers(players) };
+    const html = await page.content().catch(() => '');
+    return { status: response?.status() ?? null, players: extractPlayerRefsFromHtml(html) };
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
 async function main() {
   const targetUrl = (process.env.LK21_PROBE_URL || DEFAULT_PROBE_URL).trim();
   const outputPath = process.env.LK21_PROBE_OUTPUT || 'lk21-stream-probe.json';
@@ -650,6 +693,38 @@ async function main() {
       report.detailPage = { ...(report.detailPage || {}), playersFromHtmlFallback: players.length };
     }
     players = sortPlayers(players);
+
+    if (!players.length && !dom) {
+      // The detail host refused this IP outright (instant TLS/connection
+      // failure is typical for datacenter runners). Try mirror hosts for the
+      // same slug, then the public fixture players, so the videonode ->
+      // playcdn/cast downstream chains are still probed for real.
+      let slug = null;
+      try { slug = new URL(targetUrl).pathname.split('/').filter(Boolean).pop() || null; } catch { /* ignore */ }
+      const mirrors = slug
+        ? [
+          `https://lk21.de/${slug}`,
+          `https://tv12.lk21official.cc/${slug}`,
+          `https://tv.lk21official.us/${slug}`,
+        ].filter((u) => u !== targetUrl)
+        : [];
+      for (const mirror of mirrors) {
+        console.log(`::warning::LK21 probe detail unreachable, trying mirror ${mirror}`);
+        const attempt = await extractPlayersFromPage(context, mirror).catch(() => null);
+        console.log(`::warning::LK21 probe mirror ${mirror} -> HTTP ${attempt?.status ?? 'n/a'}, ${attempt?.players?.length || 0} players`);
+        if (attempt?.players?.length) {
+          players = attempt.players;
+          report.detailPage = { ...(report.detailPage || {}), mirrorUsed: mirror, mirrorStatus: attempt.status };
+          break;
+        }
+      }
+      if (!players.length) {
+        console.log('::warning::LK21 probe falling back to public fixture players (detail host unreachable from this IP)');
+        players = FIXTURE_PLAYERS;
+        report.detailPage = { ...(report.detailPage || {}), fixtureFallback: true };
+      }
+    }
+
     report.blocked = Boolean(dom && isChallengePage(dom.title, dom.bodyTextSample));
     report.detailPage = {
       ...(report.detailPage || {}),
@@ -661,6 +736,7 @@ async function main() {
       players,
     };
     console.log(`Detail page: HTTP ${status ?? 'n/a'} -> ${page.url()} | players=${players.length} | blocked=${report.blocked}`);
+    notice(`detail HTTP=${status ?? 'n/a'} finalUrl=${page.url()} players=${players.map((p) => p.server || '?').join(',') || 'none'} blocked=${report.blocked} error=${report.detailPage?.error || 'none'}`);
 
     if (report.blocked) {
       report.verdict = { note: 'detail page served an anti-bot challenge; player list unavailable from this IP' };
@@ -691,6 +767,7 @@ async function main() {
   }
 
   await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`);
+  await upsertPrComment(report);
   const playableCount = report.servers.filter((s) => s.playable).length;
   console.log(`Probe done: ${playableCount}/${report.servers.length} discovered servers playable; report at ${outputPath}`);
 
