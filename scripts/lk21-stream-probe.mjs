@@ -20,7 +20,7 @@
 // the playwright package is not installed.
 import { appendFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { createDecipheriv, generateKeyPairSync, randomBytes, sign as cryptoSign } from 'node:crypto';
+import { createDecipheriv, createHash, generateKeyPairSync, randomBytes, sign as cryptoSign } from 'node:crypto';
 
 export const DEFAULT_PROBE_URL = 'https://tv13.lk21official.cc/udta-teer-2026';
 const USER_AGENT =
@@ -239,6 +239,28 @@ export function leadingZeroBits(words) {
     return total + Math.clz32(w);
   }
   return total;
+}
+
+export function leadingZeroBitsOfBytes(bytes) {
+  let total = 0;
+  for (const b of bytes) {
+    if (b === 0) { total += 8; continue; }
+    return total + Math.clz32(b) - 24;
+  }
+  return total;
+}
+
+/** SHA-256 hashcash variant: leading zero bits of sha256(`${nonce}:${s}`). */
+export function solvePowSha256(nonce, difficulty, maxMillis = 15000) {
+  if (!difficulty || difficulty <= 0) return '0';
+  const start = Date.now();
+  let s = 0;
+  while (true) {
+    const digest = createHash('sha256').update(`${nonce}:${s}`, 'latin1').digest();
+    if (leadingZeroBitsOfBytes(digest) >= difficulty) return String(s);
+    s++;
+    if ((s & 8191) === 0 && Date.now() - start > maxMillis) return null;
+  }
 }
 
 export function solvePow(nonce, difficulty, maxMillis = 15000) {
@@ -536,21 +558,39 @@ async function probeByseHttp(context, embedUrl) {
     if (fingerprint.device_id) jar.set('byse_device_id', fingerprint.device_id);
     out.confidence = fingerprint.confidence;
 
-    const captcha = await call('POST', `/api/videos/${code}/embed/captcha`, { fingerprint });
-    steps.captcha = captcha.status;
-    const powToken = captcha.json?.pow_token;
-    const powNonce = captcha.json?.pow_nonce;
-    const difficulty = captcha.json?.pow_difficulty || 0;
-    out.powDifficulty = difficulty;
-    if (!powToken || !powNonce) { out.steps = steps; out.error = `captcha fields missing: ${captcha.text.slice(0, 160)}`; return out; }
-    const solution = solvePow(powNonce, difficulty);
-    out.powSolution = solution;
-    if (solution === null) { out.steps = steps; out.error = 'pow unsolved within budget'; return out; }
-
-    const verify = await call('POST', `/api/videos/${code}/embed/captcha/verify`, { pow_token: powToken, solution, fingerprint });
-    steps.verify = verify.status;
-    const captchaToken = verify.json?.token;
-    if (!captchaToken) { out.steps = steps; out.error = `verify token missing: ${verify.text.slice(0, 160)}`; return out; }
+    // Try both PoW families with a fresh captcha each: newer Byse frontends
+    // (mfw09) hash with SHA-256, older ones (bysetayico) with the custom
+    // grHash that lib/multimovies MMCrypto implements. A failed verify burns
+    // its pow_token, so each attempt needs a new captcha.
+    let captchaToken = null;
+    out.powAttempts = {};
+    for (const [algo, solver] of [['sha256', solvePowSha256], ['grHash', solvePow]]) {
+      const captcha = await call('POST', `/api/videos/${code}/embed/captcha`, { fingerprint });
+      steps.captcha = captcha.status;
+      const powToken = captcha.json?.pow_token;
+      const powNonce = captcha.json?.pow_nonce;
+      const difficulty = captcha.json?.pow_difficulty || 0;
+      out.powDifficulty = difficulty;
+      if (!powToken || !powNonce) {
+        out.powAttempts[algo] = { error: `captcha fields missing: ${captcha.text.slice(0, 120)}` };
+        continue;
+      }
+      const solution = solver(powNonce, difficulty);
+      if (solution === null) {
+        out.powAttempts[algo] = { error: 'unsolved within budget' };
+        continue;
+      }
+      const verify = await call('POST', `/api/videos/${code}/embed/captcha/verify`, { pow_token: powToken, solution, fingerprint });
+      steps.verify = verify.status;
+      out.powAttempts[algo] = { solution, verifyStatus: verify.status, reason: verify.json?.reason || verify.json?.status || 'ok' };
+      if (verify.json?.token) {
+        captchaToken = verify.json.token;
+        out.powSolution = solution;
+        out.powAlgo = algo;
+        break;
+      }
+    }
+    if (!captchaToken) { out.steps = steps; out.error = `verify failed for both algos: ${JSON.stringify(out.powAttempts).slice(0, 200)}`; return out; }
 
     const playbackRes = await call('POST', `/api/videos/${code}/embed/playback`, { fingerprint }, {
       'X-Captcha-Token': captchaToken,
@@ -705,7 +745,7 @@ async function probeServer(context, player) {
   const byseHttp = await probeByseHttp(context, result.embedUrl);
   if (byseHttp.attempted) {
     result.byseHttp = byseHttp;
-    notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} solution=${byseHttp.powSolution ?? 'n/a'} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
+    notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} powAlgo=${byseHttp.powAlgo || 'none'} attempts=${JSON.stringify(byseHttp.powAttempts || {})} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
     if (byseHttp.playable && byseHttp.sources?.[0]) {
       const verified = await verifyPlaylist(context.request, byseHttp.sources[0].url, `https://${byseHttp.host}/`);
       result.byseHttp.verified = verified;

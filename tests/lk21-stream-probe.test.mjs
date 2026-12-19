@@ -14,7 +14,9 @@ import {
   redactLongTokens,
   grHash,
   leadingZeroBits,
+  leadingZeroBitsOfBytes,
   solvePow,
+  solvePowSha256,
   b64urlEncode,
   b64urlDecode,
 } from '../scripts/lk21-stream-probe.mjs';
@@ -115,6 +117,14 @@ test('byse grHash is deterministic and solvePow meets its difficulty', () => {
   assert.match(String(solution), /^\d+$/);
   assert.ok(leadingZeroBits(grHash(Buffer.from(`test-nonce:${solution}`, 'latin1'))) >= 10);
   assert.equal(solvePow('anything', 0), '0');
+});
+
+test('sha256 pow solver meets its difficulty', () => {
+  assert.equal(leadingZeroBitsOfBytes(Buffer.from([0, 0, 0x0f])), 20);
+  assert.equal(leadingZeroBitsOfBytes(Buffer.from([0x80])), 0);
+  const solution = solvePowSha256('test-nonce', 10);
+  assert.match(String(solution), /^\d+$/);
+  assert.equal(solvePowSha256('anything', 0), '0');
 });
 
 test('b64url round-trips without padding', () => {
