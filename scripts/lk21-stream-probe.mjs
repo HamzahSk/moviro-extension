@@ -140,6 +140,20 @@ export function redactUrlForSummary(rawUrl) {
   }
 }
 
+/** Escape a value for a GitHub workflow command line. */
+export function escapeWorkflowValue(value) {
+  return String(value ?? '').replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+}
+
+export function notice(message) {
+  console.log(`::notice title=LK21 stream probe::${escapeWorkflowValue(message)}`);
+}
+
+/** Redact long token-like runs (>=24 chars) inside free-form samples. */
+export function redactLongTokens(text) {
+  return String(text || '').replace(/[A-Za-z0-9_\-]{24,}/g, (m) => `${m.slice(0, 6)}…(${m.length})`);
+}
+
 function isChallengePage(title, bodyText) {
   const hay = `${title || ''} ${String(bodyText || '').slice(0, 2000)}`.toLowerCase();
   return hay.includes('just a moment') || hay.includes('attention required') ||
@@ -249,6 +263,7 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
     embedUrl,
     mediaRequests: [],
     interestingRequests: [],
+    interestingResponses: [],
     scriptSrcs: [],
     pageTitle: null,
     error: null,
@@ -258,10 +273,26 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
     const url = req.url();
     const rec = { url, method: req.method(), resourceType: req.resourceType() };
     if (/\.m3u8($|\?)/i.test(url) || /\.mp4($|\?)/i.test(url)) sniff.mediaRequests.push(rec);
-    if (/challenge|pow|captcha|attest|verify|api\.php|\/api\//i.test(url)) sniff.interestingRequests.push(rec);
+    if (/challenge|pow|captcha|attest|verify|api\.php|\/api\//i.test(url)) {
+      try {
+        const postData = req.postData();
+        if (postData) rec.postDataSample = postData.slice(0, 300);
+      } catch { /* no body */ }
+      sniff.interestingRequests.push(rec);
+    }
     if (req.resourceType() === 'script') sniff.scriptSrcs.push(url);
   };
   page.on('request', onRequest);
+  page.on('response', (res) => {
+    const url = res.url();
+    if (!/challenge|pow|captcha|attest|verify|api\.php|\/api\//i.test(url)) return;
+    if (sniff.interestingResponses.length >= 12) return;
+    const entry = { url, status: res.status() };
+    sniff.interestingResponses.push(entry);
+    res.text().then((body) => {
+      entry.bodySample = String(body || '').slice(0, 400);
+    }).catch(() => {});
+  });
   try {
     await page.goto(embedUrl, {
       waitUntil: 'domcontentloaded',
@@ -429,6 +460,116 @@ async function probeServer(context, player) {
   return result;
 }
 
+function serverNoticeLine(s) {
+  const variants = s.finalStream?.variants?.length
+    ? s.finalStream.variants.map((v) => v.resolution || '?').join(',')
+    : '-';
+  return [
+    `server=${s.server || '?'}`,
+    `branch=${s.branch || 'n/a'}`,
+    `embedHost=${s.embedHost || '-'}`,
+    `playable=${s.playable}`,
+    `final=${s.finalStream ? redactUrlForSummary(s.finalStream.url) : 'none'}`,
+    `variants=${variants}`,
+  ].join(' ');
+}
+
+function hostPath(url) {
+  try {
+    const u = new URL(url);
+    return `${u.host}${u.pathname}`;
+  } catch {
+    return String(url || '');
+  }
+}
+
+function buildPrComment(report) {
+  const lines = [
+    '<!-- lk21-stream-probe -->',
+    '## LK21 stream probe (Chromium)',
+    '',
+    `- Target: ${report.targetUrl}`,
+    `- Inspected at: ${report.inspectedAt}`,
+    `- Detail page: HTTP ${report.detailPage?.status ?? 'n/a'} -> ${report.detailPage?.finalUrl || 'n/a'} | title: ${report.detailPage?.title || 'n/a'} | anti-bot challenge: ${report.blocked}`,
+    `- Players found: ${(report.detailPage?.players || []).map((p) => `${p.server || '?'} ${p.url}`).join(' ; ') || 'none'}`,
+    '',
+    '| Server | Branch | Playable | Final stream | Variants |',
+    '| --- | --- | --- | --- | --- |',
+  ];
+  for (const s of report.servers) {
+    const variants = s.finalStream?.variants?.length
+      ? s.finalStream.variants.map((v) => v.resolution || v.bandwidth || '?').join(', ')
+      : '—';
+    lines.push(`| ${s.server || '?'} | ${s.branch || 'n/a'} (${s.embedHost || '—'}) | ${s.playable ? 'yes' : 'no'} | ${s.finalStream ? redactUrlForSummary(s.finalStream.url) : 'none'} | ${variants} |`);
+  }
+  for (const s of report.servers) {
+    lines.push('', `### ${s.server || '?'} player`, '', '```text');
+    lines.push(`playerUrl: ${s.playerUrl}`);
+    lines.push(`ref: ${JSON.stringify(s.ref)}`);
+    lines.push(`api.php: ${redactLongTokens(JSON.stringify(s.apiPhp || {}))}`);
+    lines.push(`embedUrl: ${s.embedUrl ? redactUrlForSummary(s.embedUrl) : 'none'}`);
+    if (s.verify) lines.push(`verify: ${redactLongTokens(JSON.stringify(s.verify))}`);
+    if (s.finalStream) lines.push(`finalStream: ${redactLongTokens(JSON.stringify(s.finalStream))}`);
+    if (s.browserSniff) {
+      const sniff = s.browserSniff;
+      lines.push(`sniff title: ${sniff.pageTitle || 'n/a'} error: ${sniff.error || 'none'}`);
+      lines.push(`sniff scripts: ${sniff.scriptSrcs.map(hostPath).join(', ')}`);
+      for (const r of sniff.interestingRequests) {
+        lines.push(`sniff interesting req: ${r.method} ${hostPath(r.url)}${r.postDataSample ? ` body=${redactLongTokens(r.postDataSample)}` : ''}`);
+      }
+      for (const r of sniff.interestingResponses || []) {
+        lines.push(`sniff interesting res: ${r.status} ${hostPath(r.url)} body=${redactLongTokens(r.bodySample || '')}`);
+      }
+      for (const r of sniff.mediaRequests) {
+        lines.push(`sniff media req: ${r.method} ${redactUrlForSummary(r.url)}`);
+      }
+    }
+    if (s.notes?.length) lines.push(`notes: ${s.notes.join('; ')}`);
+    lines.push('```');
+  }
+  lines.push('', '_Signed query values are truncated; full URLs are in the lk21-chromium-stream-probe artifact. Tokens expire quickly._');
+  return lines.join('\n');
+}
+
+/** Post/update the probe report as a PR comment (best effort, PR runs only). */
+async function upsertPrComment(report) {
+  const repo = process.env.GITHUB_REPOSITORY;
+  const prNumber = process.env.LK21_PROBE_PR_NUMBER;
+  const token = process.env.GITHUB_TOKEN;
+  if (!repo || !prNumber || !token) return;
+  const body = buildPrComment(report);
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'Content-Type': 'application/json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  try {
+    const listRes = await fetch(`https://api.github.com/repos/${repo}/issues/${prNumber}/comments?per_page=100`, { headers });
+    if (listRes.ok) {
+      const comments = await listRes.json();
+      const existing = (Array.isArray(comments) ? comments : []).find((c) => String(c.body || '').includes('<!-- lk21-stream-probe -->'));
+      if (existing) {
+        const patchRes = await fetch(`https://api.github.com/repos/${repo}/issues/comments/${existing.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ body }),
+        });
+        console.log(`Updated LK21 probe PR comment (HTTP ${patchRes.status})`);
+        return;
+      }
+    }
+    const postRes = await fetch(`https://api.github.com/repos/${repo}/issues/${prNumber}/comments`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ body }),
+    });
+    console.log(`Posted LK21 probe PR comment (HTTP ${postRes.status})`);
+  } catch (error) {
+    console.log(`PR comment skipped: ${String(error).slice(0, 200)}`);
+  }
+}
+
 async function main() {
   const targetUrl = (process.env.LK21_PROBE_URL || DEFAULT_PROBE_URL).trim();
   const outputPath = process.env.LK21_PROBE_OUTPUT || 'lk21-stream-probe.json';
@@ -524,6 +665,7 @@ async function main() {
           `${result.server || '?'}: branch=${result.branch || 'n/a'} embed=${result.embedHost || 'n/a'} ` +
           `final=${result.finalStream ? redactUrlForSummary(result.finalStream.url) : 'none'} playable=${result.playable}`,
         );
+        notice(serverNoticeLine(result));
       }
       for (const server of report.servers) {
         report.verdict[server.server || 'unknown'] = server.playable;

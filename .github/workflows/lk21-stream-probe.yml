@@ -52,6 +52,8 @@ jobs:
         env:
           LK21_PROBE_URL: ${{ inputs.url || 'https://tv13.lk21official.cc/udta-teer-2026' }}
           LK21_PROBE_STRICT: ${{ inputs.strict && '1' || '0' }}
+          LK21_PROBE_PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
           LK21_PROBE_OUTPUT: ${{ runner.temp }}/lk21-stream-probe.json
         run: node scripts/lk21-stream-probe.mjs
 

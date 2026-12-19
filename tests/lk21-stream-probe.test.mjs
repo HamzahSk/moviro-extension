@@ -10,6 +10,8 @@ import {
   classifyEmbed,
   parseMasterPlaylist,
   redactUrlForSummary,
+  escapeWorkflowValue,
+  redactLongTokens,
 } from '../scripts/lk21-stream-probe.mjs';
 
 const DETAIL_SNIPPET = `
@@ -91,6 +93,12 @@ test('parseMasterPlaylist resolves variants, sorted by bandwidth desc', () => {
   assert.deepEqual(variants.map((v) => v.resolution), ['1280x720', '854x480', '640x360']);
   assert.equal(variants[1].url, 'https://cdn.example/hls/480.m3u8');
   assert.equal(variants[0].url, 'https://cdn.example/hls/720.m3u8?sig=keepme');
+});
+
+test('workflow escaping and token redaction for free-form samples', () => {
+  assert.equal(escapeWorkflowValue('a%b\nc\rd'), 'a%25b%0Ac%0Dd');
+  assert.match(redactLongTokens('tok=ABCDEFGHIJKLMNOPQRSTUVWX rest'), /tok=ABCDEF…\(24\)/);
+  assert.equal(redactLongTokens('short value'), 'short value');
 });
 
 test('redactUrlForSummary keeps keys, truncates long signed values', () => {
