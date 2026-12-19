@@ -20,6 +20,7 @@
 // the playwright package is not installed.
 import { appendFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { createDecipheriv, generateKeyPairSync, randomBytes, sign as cryptoSign } from 'node:crypto';
 
 export const DEFAULT_PROBE_URL = 'https://tv13.lk21official.cc/udta-teer-2026';
 const USER_AGENT =
@@ -163,6 +164,101 @@ export function notice(message) {
 /** Redact long token-like runs (>=24 chars) inside free-form samples. */
 export function redactLongTokens(text) {
   return String(text || '').replace(/[A-Za-z0-9_\-]{24,}/g, (m) => `${m.slice(0, 6)}…(${m.length})`);
+}
+
+// --- Byse-family HTTP protocol (mirror of lib/multimovies MMFilemoon) ---
+// Cast embeds (e.g. mfw09.org/e/<code>) are Byse players: challenge ->
+// ECDSA attest -> captcha PoW (custom grHash) -> sealed AES-GCM playback.
+// Exported helpers are exercised by tests/lk21-stream-probe.test.mjs.
+
+export function b64urlEncode(bytes) {
+  return Buffer.from(bytes).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+export function b64urlDecode(text) {
+  let t = String(text || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (t.length % 4 !== 0) t += '=';
+  return Buffer.from(t, 'base64');
+}
+
+const rotl32 = (x, n) => (x << n) | (x >>> (32 - n));
+
+export function grHash(bytes) {
+  const st = new Int32Array(4);
+  st[0] = 1779033703; st[1] = 3144134277 | 0; st[2] = 1013904242; st[3] = 2773480762 | 0;
+  const ye = () => {
+    st[0] = (st[0] + st[1]) | 0;
+    st[3] = rotl32(st[3] ^ st[0], 16);
+    st[2] = (st[2] + st[3]) | 0;
+    st[1] = rotl32(st[1] ^ st[2], 12);
+    st[0] = (st[0] + st[1]) | 0;
+    st[3] = rotl32(st[3] ^ st[0], 8);
+    st[2] = (st[2] + st[3]) | 0;
+    st[1] = rotl32(st[1] ^ st[2], 7);
+  };
+  for (const b of bytes) {
+    st[0] = (st[0] + b) | 0;
+    st[0] = rotl32(st[0], 7);
+    ye();
+  }
+  for (let i = 0; i < 8; i++) ye();
+  const r = new Int32Array(512);
+  for (let i = 0; i < 512; i++) {
+    ye();
+    r[i] = (st[0] ^ st[2]) | 0;
+  }
+  for (let s = 0; s < 512; s++) {
+    const a = r[s] & 511;
+    let c = (r[s] + r[a]) | 0;
+    c = rotl32(c, 13);
+    c = (c ^ Math.imul(r[(s + 1) & 511], 2654435761 | 0)) | 0;
+    r[s] = c;
+    st[0] = (st[0] ^ c) | 0;
+    ye();
+  }
+  const out = new Int32Array(8);
+  for (let i = 0; i < 8; i++) {
+    ye();
+    let s = st[0];
+    const base = i * 64;
+    for (let c = 0; c < 64; c++) {
+      const d = r[base + c];
+      s = (s + d) | 0;
+      s = rotl32(s, 5);
+      s = (s ^ Math.imul(d, 2246822519 | 0)) | 0;
+    }
+    out[i] = (s ^ st[2]) | 0;
+  }
+  return out;
+}
+
+export function leadingZeroBits(words) {
+  let total = 0;
+  for (const w of words) {
+    if (w === 0) { total += 32; continue; }
+    return total + Math.clz32(w);
+  }
+  return total;
+}
+
+export function solvePow(nonce, difficulty, maxMillis = 15000) {
+  if (!difficulty || difficulty <= 0) return '0';
+  const start = Date.now();
+  let s = 0;
+  while (true) {
+    const candidate = Buffer.from(`${nonce}:${s}`, 'latin1');
+    if (leadingZeroBits(grHash(candidate)) >= difficulty) return String(s);
+    s++;
+    if ((s & 8191) === 0 && Date.now() - start > maxMillis) return null;
+  }
+}
+
+function aesGcmDecrypt(key, iv, payload) {
+  const tag = payload.subarray(payload.length - 16);
+  const data = payload.subarray(0, payload.length - 16);
+  const decipher = createDecipheriv(`aes-${key.length * 8}-gcm`, key, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(data), decipher.final()]);
 }
 
 function isChallengePage(title, bodyText) {
@@ -347,6 +443,141 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
   return sniff;
 }
 
+/**
+ * Pure-HTTP Byse replay (same steps as lib/multimovies MMFilemoon, which the
+ * Kotlin CastResolver delegates to): challenge -> ECDSA attest -> captcha
+ * PoW -> verify -> sealed playback. Returns a summary record; never throws.
+ */
+async function probeByseHttp(context, embedUrl) {
+  const out = { attempted: false };
+  const match = String(embedUrl || '').match(/^https?:\/\/([^/]+)\/e\/([A-Za-z0-9_-]+)(?:[?#]|$)/);
+  if (!match) return out;
+  out.attempted = true;
+  const host = match[1];
+  const code = match[2];
+  out.host = host;
+  out.code = code;
+  const jar = new Map();
+  const baseHeaders = {
+    'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    Referer: embedUrl,
+  };
+  const storeCookies = (res) => {
+    const headers = res.headers();
+    const raw = headers['set-cookie'];
+    if (!raw) return;
+    for (const part of String(raw).split(/,(?=\s*[^;,]+=)/)) {
+      const pair = part.split(';')[0];
+      const idx = pair.indexOf('=');
+      if (idx > 0) jar.set(pair.slice(0, idx).trim(), pair.slice(idx + 1).trim());
+    }
+  };
+  const call = async (method, path, bodyObj, extraHeaders = {}) => {
+    const headers = { ...baseHeaders, ...extraHeaders };
+    if (jar.size) headers.Cookie = [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+    const options = { headers, timeout: 25000 };
+    let res;
+    if (method === 'POST') {
+      headers['Content-Type'] = 'application/json';
+      options.data = JSON.stringify(bodyObj ?? {});
+      res = await context.request.post(`https://${host}${path}`, options);
+    } else {
+      res = await context.request.get(`https://${host}${path}`, options);
+    }
+    storeCookies(res);
+    const text = await res.text().catch(() => '');
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* non-JSON */ }
+    return { status: res.status(), json, text };
+  };
+  const steps = {};
+  try {
+    const challenge = await call('POST', '/api/videos/access/challenge', {});
+    steps.challenge = challenge.status;
+    const challengeId = challenge.json?.challenge_id;
+    const nonce = challenge.json?.nonce;
+    if (!challengeId || !nonce) { out.steps = steps; out.error = `challenge fields missing: ${challenge.text.slice(0, 160)}`; return out; }
+
+    const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const jwk = publicKey.export({ format: 'jwk' });
+    const signature = b64urlEncode(cryptoSign('sha256', Buffer.from(String(nonce), 'utf8'), { key: privateKey, dsaEncoding: 'ieee-p1363' }));
+    const randomHash = () => b64urlEncode(randomBytes(32));
+    const client = {
+      user_agent: baseHeaders['User-Agent'],
+      architecture: 'x86', bitness: '64', platform: 'Windows', platform_version: '19.0.0', model: '',
+      ua_full_version: '131.0.0.0',
+      brand_full_versions: [
+        { brand: 'Chromium', version: '131.0.0.0' },
+        { brand: 'Not A(Brand', version: '99.0.0.0' },
+      ],
+      pixel_ratio: 1, screen_width: 1920, screen_height: 1080, color_depth: 24,
+      languages: ['en-US'], timezone: 'Asia/Kolkata', hardware_concurrency: 8, device_memory: 8,
+      touch_points: 0, webgl_vendor: 'Google Inc. (AMD)', webgl_renderer: 'ANGLE (AMD, Radeon RX 560 Series (0x000067FF) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+      canvas_hash: randomHash(), audio_hash: randomHash(), webgl_params_hash: randomHash(),
+      fonts_hash: randomHash(), codecs_hash: randomHash(), media_devices: 'ai1ao1vi1',
+      pointer_type: 'fine,hover',
+      extra: { vendor: 'Google Inc.', appVersion: 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' },
+    };
+    const attest = await call('POST', '/api/videos/access/attest', {
+      viewer_id: '', device_id: '', challenge_id: challengeId, nonce, signature,
+      public_key: { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y },
+      client, storage: {}, attributes: { entropy: 'high' },
+    });
+    steps.attest = attest.status;
+    const token = attest.json?.token;
+    if (!token) { out.steps = steps; out.error = `attest token missing: ${attest.text.slice(0, 160)}`; return out; }
+    const fingerprint = {
+      token,
+      viewer_id: attest.json.viewer_id || '',
+      device_id: attest.json.device_id || '',
+      confidence: attest.json.confidence ?? 0.5,
+    };
+    if (fingerprint.viewer_id) jar.set('byse_viewer_id', fingerprint.viewer_id);
+    if (fingerprint.device_id) jar.set('byse_device_id', fingerprint.device_id);
+    out.confidence = fingerprint.confidence;
+
+    const captcha = await call('POST', `/api/videos/${code}/embed/captcha`, { fingerprint });
+    steps.captcha = captcha.status;
+    const powToken = captcha.json?.pow_token;
+    const powNonce = captcha.json?.pow_nonce;
+    const difficulty = captcha.json?.pow_difficulty || 0;
+    out.powDifficulty = difficulty;
+    if (!powToken || !powNonce) { out.steps = steps; out.error = `captcha fields missing: ${captcha.text.slice(0, 160)}`; return out; }
+    const solution = solvePow(powNonce, difficulty);
+    out.powSolution = solution;
+    if (solution === null) { out.steps = steps; out.error = 'pow unsolved within budget'; return out; }
+
+    const verify = await call('POST', `/api/videos/${code}/embed/captcha/verify`, { pow_token: powToken, solution, fingerprint });
+    steps.verify = verify.status;
+    const captchaToken = verify.json?.token;
+    if (!captchaToken) { out.steps = steps; out.error = `verify token missing: ${verify.text.slice(0, 160)}`; return out; }
+
+    const playbackRes = await call('POST', `/api/videos/${code}/embed/playback`, { fingerprint }, {
+      'X-Captcha-Token': captchaToken,
+      'X-Embed-Origin': host,
+      'X-Embed-Referer': embedUrl,
+      'X-Embed-Parent': embedUrl,
+    });
+    steps.playback = playbackRes.status;
+    const playback = playbackRes.json?.playback;
+    if (!playback) { out.steps = steps; out.error = `playback missing: ${playbackRes.text.slice(0, 160)}`; return out; }
+    const version = parseInt(playback.version, 10);
+    const parts = playback.key_parts || [];
+    const key = Buffer.concat([
+      b64urlDecode(parts[version - 1] || ''),
+      b64urlDecode(parts[31 - version] || ''),
+    ]);
+    const plain = JSON.parse(aesGcmDecrypt(key, b64urlDecode(playback.iv || ''), b64urlDecode(playback.payload || '')).toString('utf8'));
+    out.sources = (plain.sources || []).map((s) => ({ label: s.label || '', url: s.url || '' }));
+    out.steps = steps;
+    out.playable = out.sources.length > 0;
+  } catch (error) {
+    out.steps = steps;
+    out.error = String(error).slice(0, 300);
+  }
+  return out;
+}
+
 async function probeServer(context, player) {
   const result = {
     server: (player.server || '').toLowerCase() || null,
@@ -469,6 +700,17 @@ async function probeServer(context, player) {
     notice(`http-replay server=${result.server} ${parts.join(' ').slice(0, 1900)}`);
   } catch (error) {
     notice(`http-replay server=${result.server} FAILED ${String(error).slice(0, 200)}`);
+  }
+
+  const byseHttp = await probeByseHttp(context, result.embedUrl);
+  if (byseHttp.attempted) {
+    result.byseHttp = byseHttp;
+    notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} solution=${byseHttp.powSolution ?? 'n/a'} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
+    if (byseHttp.playable && byseHttp.sources?.[0]) {
+      const verified = await verifyPlaylist(context.request, byseHttp.sources[0].url, `https://${byseHttp.host}/`);
+      result.byseHttp.verified = verified;
+      notice(`byse-http-verify server=${result.server} kind=${verified.kind || 'n/a'} http=${verified.status} segment=${verified.segment?.status ?? 'none'} variants=${(verified.variants || []).map((v) => v.resolution || '?').join(',')}`.slice(0, 900));
+    }
   }
 
   const sniff = await sniffSpaPlayer(context, result.embedUrl, ref.origin);

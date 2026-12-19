@@ -12,6 +12,11 @@ import {
   redactUrlForSummary,
   escapeWorkflowValue,
   redactLongTokens,
+  grHash,
+  leadingZeroBits,
+  solvePow,
+  b64urlEncode,
+  b64urlDecode,
 } from '../scripts/lk21-stream-probe.mjs';
 
 const DETAIL_SNIPPET = `
@@ -99,6 +104,25 @@ test('workflow escaping and token redaction for free-form samples', () => {
   assert.equal(escapeWorkflowValue('a%b\nc\rd'), 'a%25b%0Ac%0Dd');
   assert.match(redactLongTokens('tok=ABCDEFGHIJKLMNOPQRSTUVWX rest'), /tok=ABCDEF…\(24\)/);
   assert.equal(redactLongTokens('short value'), 'short value');
+});
+
+test('byse grHash is deterministic and solvePow meets its difficulty', () => {
+  const a = grHash(Buffer.from('test-nonce:0', 'latin1'));
+  const b = grHash(Buffer.from('test-nonce:0', 'latin1'));
+  assert.deepEqual([...a], [...b]);
+  assert.equal(a.length, 8);
+  const solution = solvePow('test-nonce', 10);
+  assert.match(String(solution), /^\d+$/);
+  assert.ok(leadingZeroBits(grHash(Buffer.from(`test-nonce:${solution}`, 'latin1'))) >= 10);
+  assert.equal(solvePow('anything', 0), '0');
+});
+
+test('b64url round-trips without padding', () => {
+  const bytes = Buffer.from([0, 1, 250, 251, 252, 255, 128]);
+  const encoded = b64urlEncode(bytes);
+  assert.ok(!/[=+/]/.test(encoded));
+  assert.deepEqual(b64urlDecode(encoded), bytes);
+  assert.deepEqual(b64urlDecode(encoded.replace(/-/g, '+').replace(/_/g, '/')), bytes);
 });
 
 test('redactUrlForSummary keeps keys, truncates long signed values', () => {
