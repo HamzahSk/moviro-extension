@@ -367,11 +367,11 @@ function attachNetworkLog(page, log) {
   });
 }
 
-async function verifyPlaylist(request, streamUrl, referer) {
+async function verifyPlaylist(request, streamUrl, referer, userAgent = USER_AGENT) {
   const out = { url: streamUrl, fetched: false };
   try {
     const res = await request.get(streamUrl, {
-      headers: { Referer: referer, 'User-Agent': USER_AGENT },
+      headers: { Referer: referer, 'User-Agent': userAgent },
       timeout: 25000,
     });
     out.status = res.status();
@@ -390,7 +390,7 @@ async function verifyPlaylist(request, streamUrl, referer) {
     const target = variants[0]?.url || streamUrl;
     if (variants.length) {
       const vRes = await request.get(target, {
-        headers: { Referer: referer, 'User-Agent': USER_AGENT },
+        headers: { Referer: referer, 'User-Agent': userAgent },
         timeout: 25000,
       });
       out.variantStatus = vRes.status();
@@ -401,7 +401,7 @@ async function verifyPlaylist(request, streamUrl, referer) {
       if (firstSegment && out.variantIsPlaylist) {
         const segUrl = new URL(firstSegment, target).href;
         const segRes = await request.get(segUrl, {
-          headers: { Referer: referer, 'User-Agent': USER_AGENT, Range: 'bytes=0-1023' },
+          headers: { Referer: referer, 'User-Agent': userAgent, Range: 'bytes=0-1023' },
           timeout: 25000,
         });
         out.segment = { url: segUrl, status: segRes.status() };
@@ -413,7 +413,7 @@ async function verifyPlaylist(request, streamUrl, referer) {
       if (firstSegment) {
         const segUrl = new URL(firstSegment, streamUrl).href;
         const segRes = await request.get(segUrl, {
-          headers: { Referer: referer, 'User-Agent': USER_AGENT, Range: 'bytes=0-1023' },
+          headers: { Referer: referer, 'User-Agent': userAgent, Range: 'bytes=0-1023' },
           timeout: 25000,
         });
         out.segment = { url: segUrl, status: segRes.status() };
@@ -551,6 +551,7 @@ async function probeByseHttp(context, embedUrl, playerOrigin) {
     'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
     Referer: embedUrl,
   };
+  out.ua = baseHeaders['User-Agent'];
   // Cookies live in the BrowserContext jar (shared by page fetch and
   // context.request). A manual Cookie header would clobber the server-set
   // session cookie the PoW verify is bound to, so we never set one; the
@@ -835,7 +836,7 @@ async function probeServer(context, player) {
     result.byseHttp = byseHttp;
     notice(`byse-http server=${result.server} steps=${JSON.stringify(byseHttp.steps || {})} confidence=${byseHttp.confidence ?? 'n/a'} powDiff=${byseHttp.powDifficulty ?? 'n/a'} powAlgo=${byseHttp.powAlgo || 'none'} powNonce=${byseHttp.powNonceSample || 'n/a'} attempts=${JSON.stringify(byseHttp.powAttempts || {})} sources=${(byseHttp.sources || []).map((s) => s.label).join(',')} playable=${byseHttp.playable || false} pbAttempts=${JSON.stringify(byseHttp.playbackAttempts || [])} error=${byseHttp.error || 'none'} first=${byseHttp.sources?.[0] ? redactUrlForSummary(byseHttp.sources[0].url) : 'none'}`.slice(0, 1900));
     if (byseHttp.playable && byseHttp.sources?.[0]) {
-      const verified = await verifyPlaylist(context.request, byseHttp.sources[0].url, result.embedUrl);
+      const verified = await verifyPlaylist(context.request, byseHttp.sources[0].url, result.embedUrl, byseHttp.ua);
       result.byseHttp.verified = verified;
       notice(`byse-http-verify server=${result.server} kind=${verified.kind || 'n/a'} http=${verified.status} segment=${verified.segment?.status ?? 'none'} variants=${(verified.variants || []).map((v) => v.resolution || '?').join(',')}`.slice(0, 900));
     }
