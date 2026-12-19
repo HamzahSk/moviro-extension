@@ -479,24 +479,17 @@ async function probeByseHttp(context, embedUrl) {
   const code = match[2];
   out.host = host;
   out.code = code;
-  const jar = new Map();
   const baseHeaders = {
     'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
     Referer: embedUrl,
   };
-  const storeCookies = (res) => {
-    const headers = res.headers();
-    const raw = headers['set-cookie'];
-    if (!raw) return;
-    for (const part of String(raw).split(/,(?=\s*[^;,]+=)/)) {
-      const pair = part.split(';')[0];
-      const idx = pair.indexOf('=');
-      if (idx > 0) jar.set(pair.slice(0, idx).trim(), pair.slice(idx + 1).trim());
-    }
-  };
+  // Cookies live in the BrowserContext jar (shared by page fetch and
+  // context.request). A manual Cookie header would clobber the server-set
+  // session cookie the PoW verify is bound to, so we never set one; the
+  // byse_viewer_id/device_id pair is added to the jar after attest instead
+  // (the same trick lib/multimovies MMNet uses with its own jar).
   const call = async (method, path, bodyObj, extraHeaders = {}) => {
     const headers = { ...baseHeaders, ...extraHeaders };
-    if (jar.size) headers.Cookie = [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
     const options = { headers, timeout: 25000 };
     let res;
     if (method === 'POST') {
@@ -506,7 +499,6 @@ async function probeByseHttp(context, embedUrl) {
     } else {
       res = await context.request.get(`https://${host}${path}`, options);
     }
-    storeCookies(res);
     const text = await res.text().catch(() => '');
     let json = null;
     try { json = JSON.parse(text); } catch { /* non-JSON */ }
@@ -554,8 +546,10 @@ async function probeByseHttp(context, embedUrl) {
       device_id: attest.json.device_id || '',
       confidence: attest.json.confidence ?? 0.5,
     };
-    if (fingerprint.viewer_id) jar.set('byse_viewer_id', fingerprint.viewer_id);
-    if (fingerprint.device_id) jar.set('byse_device_id', fingerprint.device_id);
+    const byseCookies = [];
+    if (fingerprint.viewer_id) byseCookies.push({ name: 'byse_viewer_id', value: fingerprint.viewer_id, domain: host, path: '/' });
+    if (fingerprint.device_id) byseCookies.push({ name: 'byse_device_id', value: fingerprint.device_id, domain: host, path: '/' });
+    if (byseCookies.length) await context.addCookies(byseCookies).catch(() => {});
     out.confidence = fingerprint.confidence;
 
     // Try both PoW families with a fresh captcha each: newer Byse frontends
