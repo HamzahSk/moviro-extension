@@ -11,23 +11,19 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import com.moviro.lib.majorplay.MajorPlayStreamResolver
 import com.lagradost.nicehttp.JsonAsString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
-import okhttp3.Request
-import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLDecoder
 import java.net.URLEncoder
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
 class Idlix : MainAPI() {
@@ -39,6 +35,7 @@ class Idlix : MainAPI() {
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
 
     private val cfKiller = CloudflareKiller()
+    private val majorPlayResolver = MajorPlayStreamResolver()
 
     // A getter, so the Referer follows mainUrl when the domain moves.
     private val apiHeaders
@@ -158,7 +155,7 @@ class Idlix : MainAPI() {
         }
         if (items.isEmpty()) return null
         val pageInfo = root.optJSONObject("pagination") ?: root.optJSONObject("meta") ?: root.optJSONObject("pageInfo")
-        val explicitHasNext = sequenceOf(root, pageInfo)
+        val explicitHasNext: Boolean? = sequenceOf(root, pageInfo)
             .filterNotNull()
             .mapNotNull { obj ->
                 when {
@@ -169,7 +166,7 @@ class Idlix : MainAPI() {
                 }
             }
             .firstOrNull()
-        val hasNext = explicitHasNext ?: data.length() >= CATALOG_PAGE_SIZE
+        val hasNext: Boolean = explicitHasNext ?: (data.length() >= CATALOG_PAGE_SIZE)
         return ApiSectionPage(HomePageList(name, items), hasNext)
     }
 
@@ -633,7 +630,7 @@ class Idlix : MainAPI() {
                         subtitleCallback(newSubtitleFile(lang, subUrl))
                     }
                     val maxHeight = claimJson.optInt("maxHeight", 720)
-                    registerSession(streamUrl, claimJson, apiHeaders["User-Agent"], null)
+                    majorPlayResolver.registerSession(streamUrl, claimJson, apiHeaders["User-Agent"], null, mainUrl, pageUrl)
                     emitStream(streamUrl, maxHeight, apiHeaders["User-Agent"], callback)
                     return true
                 }
@@ -641,7 +638,7 @@ class Idlix : MainAPI() {
 
             if (initialMaster.isNotBlank()) {
                 val maxHeight = claimJson.optInt("maxHeight", 720)
-                registerSession(initialMaster, claimJson, apiHeaders["User-Agent"], null)
+                majorPlayResolver.registerSession(initialMaster, claimJson, apiHeaders["User-Agent"], null, mainUrl, pageUrl)
                 emitStream(initialMaster, maxHeight, apiHeaders["User-Agent"], callback)
                 return true
             }
@@ -718,7 +715,7 @@ class Idlix : MainAPI() {
             }
             val userAgent = request?.header("User-Agent") ?: WebViewResolver.webViewUserAgent
             val cookie = runCatching { CookieManager.getInstance().getCookie(mainUrl) }.getOrNull()
-            registerSession(streamUrl, session, userAgent, cookie)
+            majorPlayResolver.registerSession(streamUrl, session, userAgent, cookie, mainUrl, pageUrl)
             session?.optJSONArray("subtitles")?.let { emitSubtitles(it, userAgent, subtitleCallback) }
             emitStream(streamUrl, 720, userAgent, callback)
             true
@@ -783,188 +780,8 @@ class Idlix : MainAPI() {
         })
     }
 
-    /**
-     * One playback: the master's token and what is needed to get a new one. The stream token runs
-     * out an hour after redeem, the claim it came from lasts 12 hours, and the site gets a new
-     * master URL by redeeming the same claim again (or, once the claim is gone, renewing it with
-     * the renewal token). Neither needs another Turnstile check.
-     */
-    private class StreamSession(
-        masterUrl: HttpUrl,
-        var claim: String?,
-        var redeemUrl: String?,
-        var renewalToken: String?,
-        var progressToken: String?,
-        val userAgent: String?,
-        val cookie: String?
-    ) {
-        @Volatile var pathPrefix: String = masterUrl.encodedPath.substringBeforeLast("/") + "/"
-        @Volatile var query: String = masterUrl.encodedQuery.orEmpty()
-        var lastRefreshAt = 0L
-
-        // Only for testing the refresh: makes the first token look like it runs out early.
-        @Volatile var forcedExpiry: Long =
-            if (FORCE_REFRESH_AFTER_SEC > 0) System.currentTimeMillis() / 1000 + FORCE_REFRESH_AFTER_SEC
-            else Long.MAX_VALUE
-
-        val canRefresh get() = claim != null || renewalToken != null
-
-        /** Expiry in epoch seconds, read from `t=c2_3/v/<zone>/<videoId>/.<expiry>-<sig>`. */
-        val expiresAt: Long
-            get() {
-                val t = runCatching { URLDecoder.decode(query, "UTF-8") }.getOrDefault(query)
-                val fromToken = Regex("""/\.(\d{9,11})-""").find(t)?.groupValues?.get(1)?.toLongOrNull()
-                    ?: Long.MAX_VALUE
-                return minOf(fromToken, forcedExpiry)
-            }
-
-        fun covers(url: HttpUrl) = url.encodedPath.startsWith(pathPrefix) && url.queryParameter("t") == null
-
-        fun sign(request: Request, withQuery: String): Request {
-            val url = request.url
-            val builder = url.newBuilder()
-            withQuery.split("&").forEach { pair ->
-                val key = pair.substringBefore("=")
-                if (key.isNotBlank() && url.queryParameter(key) == null) {
-                    builder.addEncodedQueryParameter(key, pair.substringAfter("=", ""))
-                }
-            }
-            return request.newBuilder().url(builder.build()).build()
-        }
-    }
-
-    private val sessions = ConcurrentHashMap<String, StreamSession>()
-
-    private fun registerSession(streamUrl: String, data: JSONObject?, userAgent: String?, cookie: String?) {
-        val master = streamUrl.toHttpUrlOrNull() ?: return
-        sessions[streamUrl] = StreamSession(
-            masterUrl = master,
-            claim = data?.optString("claim")?.ifBlank { null },
-            redeemUrl = data?.optString("redeemUrl")?.ifBlank { null },
-            renewalToken = data?.optString("renewalToken")?.ifBlank { null },
-            progressToken = data?.optString("progressToken")?.ifBlank { null },
-            userAgent = userAgent,
-            cookie = cookie
-        )
-    }
-
-    /**
-     * The stream token is only on the master playlist URL, and the CDN refuses every other request
-     * without it (401). Variant playlists are listed as paths without a query, and init maps and
-     * segments sit on many unrelated hosts (`g3.<random>.website/v/z3/<videoId>/p/.../cover.jpg`).
-     * The token is scoped to the path (`t=c2_3/v/z3/<videoId>/.<expiry>-<sig>`), so add the
-     * master's query parameters to every request under the master's directory, on any host, and
-     * get a new token when it is about to run out or the CDN refuses it.
-     */
-    override fun getVideoInterceptor(extractorLink: ExtractorLink): Interceptor? {
-        val session = sessions[extractorLink.url] ?: run {
-            val master = extractorLink.url.toHttpUrlOrNull() ?: return null
-            StreamSession(master, null, null, null, null, null, null)
-        }
-        if (session.query.isBlank()) return null
-        return Interceptor { chain -> interceptStream(chain, session) }
-    }
-
-    private fun interceptStream(chain: Interceptor.Chain, session: StreamSession): Response {
-        val request = chain.request()
-        if (!session.covers(request.url)) return chain.proceed(request)
-        if (session.canRefresh && session.expiresAt - nowSec() < TOKEN_REFRESH_MARGIN_SEC) {
-            refreshStreamToken(session, usedQuery = null)
-        }
-        val used = session.query
-        val response = chain.proceed(session.sign(request, used))
-        if (response.code != 401 && response.code != 403) return response
-        Log.d(TAG, "stream request refused (${response.code}): ${request.url.encodedPath}")
-        if (!session.canRefresh || !refreshStreamToken(session, usedQuery = used)) return response
-        response.close()
-        return chain.proceed(session.sign(request, session.query))
-    }
-
-    /**
-     * Gets a new master URL for [session] and takes its token. Requests run in parallel, so only one
-     * of them refreshes: [usedQuery] is the token a refused request carried (null for a refresh ahead
-     * of expiry); if the session already moved past it, there is nothing to do.
-     */
-    private fun refreshStreamToken(session: StreamSession, usedQuery: String?): Boolean = synchronized(session) {
-        if (usedQuery != null && session.query != usedQuery) return@synchronized true
-        if (usedQuery == null && session.expiresAt - nowSec() >= TOKEN_REFRESH_MARGIN_SEC) return@synchronized true
-        if (nowSec() - session.lastRefreshAt < 15) return@synchronized false
-        session.lastRefreshAt = nowSec()
-        val newUrl = runCatching { runBlocking { redeemStream(session) } }
-            .onFailure { Log.d(TAG, "token refresh failed: $it") }
-            .getOrNull()
-            ?.toHttpUrlOrNull()
-        if (newUrl == null) {
-            Log.d(TAG, "token refresh gave no stream URL")
-            return@synchronized false
-        }
-        val newPrefix = newUrl.encodedPath.substringBeforeLast("/") + "/"
-        if (newPrefix != session.pathPrefix) Log.d(TAG, "token refresh moved the stream to $newPrefix")
-        session.pathPrefix = newPrefix
-        session.query = newUrl.encodedQuery.orEmpty()
-        session.forcedExpiry = Long.MAX_VALUE
-        Log.d(TAG, "stream token refreshed, expires at ${session.expiresAt}")
-        true
-    }
-
-    private suspend fun redeemStream(session: StreamSession): String? {
-        session.claim?.let { claim -> postRedeem(session, claim)?.let { return it } }
-        // The claim ran out (redeem answers 410): renew it, then redeem the new one.
-        val renewal = session.renewalToken ?: return null
-        val payload = JSONObject().put("renewalToken", renewal)
-        session.progressToken?.let { payload.put("progressToken", it) }
-        val resp = app.post(
-            "$mainUrl/api/watch/session/refresh-claim",
-            headers = sessionHeaders(session, withCookie = true),
-            json = JsonAsString(payload.toString())
-        )
-        val json = runCatching { JSONObject(resp.text) }.getOrNull()
-            ?.takeIf { it.optString("kind") == "pentos" && it.optString("claim").isNotBlank() }
-        if (json == null) {
-            Log.d(TAG, "claim renewal refused (${resp.code})")
-            return null
-        }
-        val claim = json.optString("claim")
-        session.claim = claim
-        json.optString("renewalToken").ifBlank { null }?.let { session.renewalToken = it }
-        json.optString("progressToken").ifBlank { null }?.let { session.progressToken = it }
-        json.optString("redeemUrl").ifBlank { null }?.let { session.redeemUrl = it }
-        return postRedeem(session, claim)
-    }
-
-    private suspend fun postRedeem(session: StreamSession, claim: String): String? {
-        val raw = session.redeemUrl.orEmpty()
-        val external = raw.startsWith("http")
-        val url = when {
-            external -> raw
-            raw.isNotBlank() -> mainUrl + (if (raw.startsWith("/api")) "" else "/api") + raw
-            else -> "$mainUrl/api/watch/session/redeem"
-        }
-        val resp = app.post(
-            url,
-            headers = sessionHeaders(session, withCookie = !external),
-            json = JsonAsString(JSONObject().put("claim", claim).put("mode", "browser").toString())
-        )
-        if (!resp.isSuccessful) {
-            Log.d(TAG, "redeem refused (${resp.code})")
-            return null
-        }
-        return runCatching { JSONObject(resp.text).optString("url") }.getOrNull()?.ifBlank { null }
-    }
-
-    private fun sessionHeaders(session: StreamSession, withCookie: Boolean): Map<String, String> {
-        val headers = mutableMapOf(
-            "Accept" to "application/json",
-            "Content-Type" to "application/json",
-            "Origin" to mainUrl,
-            "Referer" to "$mainUrl/"
-        )
-        session.userAgent?.let { headers["User-Agent"] = it }
-        if (withCookie) session.cookie?.let { headers["Cookie"] = it }
-        return headers
-    }
-
-    private fun nowSec() = System.currentTimeMillis() / 1000
+    override fun getVideoInterceptor(extractorLink: ExtractorLink): Interceptor? =
+        majorPlayResolver.getVideoInterceptor(extractorLink)
 
     private fun parseQuality(q: String): Int {
         return when {
@@ -995,13 +812,6 @@ class Idlix : MainAPI() {
 
         // Lets the hidden WebView be inspected over adb (chrome://inspect) while testing.
         private const val DEBUG_WEBVIEW = false
-
-        // Get a new stream token this long before the current one runs out.
-        private const val TOKEN_REFRESH_MARGIN_SEC = 120L
-
-        // For testing the token refresh: the first token is treated as running out this many
-        // seconds after the stream starts (0 = off).
-        private const val FORCE_REFRESH_AFTER_SEC = 0L
 
         // Request the injected script makes to hand the claim/redeem data to the extension.
         private const val SESSION_PATH = "/__cs_session.png"

@@ -1,4 +1,9 @@
-version = 13
+version = 14
+
+dependencies {
+    implementation(project(":lib:majorplay"))
+}
+
 cloudstream {
     language = "id"
     authors = listOf("RockyRec")

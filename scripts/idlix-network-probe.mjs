@@ -1,7 +1,7 @@
 // Idlix network observation probe. This only records what Chromium can load normally;
 // it does not attempt to bypass site challenges or decode protected media.
 // Run with IDLIX_PROBE_URL and Playwright installed. Pure helpers are offline-testable.
-import { writeFile } from 'node:fs/promises';
+import { appendFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 export const DEFAULT_IDLIX_URL = 'https://z4.idlixku.com/movie/dune-2021';
@@ -117,6 +117,42 @@ export async function runProbe({ url = DEFAULT_IDLIX_URL, waitMs = 45_000 } = {}
     const output = process.env.IDLIX_PROBE_OUTPUT || 'idlix-network-probe.json';
     await writeFile(output, `${JSON.stringify(report, null, 2)}\n`);
     await browser.close();
+    const summary = {
+      navigation: report.navigation,
+      title: report.title,
+      hosts: [...new Set(report.responses.map((item) => {
+        try { return new URL(item.url).host; } catch { return ''; }
+      }).filter(Boolean))].slice(0, 50),
+      apiResponses: report.responses
+        .filter((item) => /\/api\//i.test(item.url) && item.json)
+        .map(({ status, url: apiUrl, json }) => ({ status, url: apiUrl, json }))
+        .slice(0, 35),
+      streamLikeResponses: report.streamLikeResponses.slice(0, 35),
+      errors: report.errors.slice(0, 12),
+      requestCount: report.requestCount,
+      responseCount: report.responseCount,
+    };
+    const serializedSummary = JSON.stringify(summary);
+    const escapedSummary = serializedSummary.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    console.log(`::notice::IDLIX_PROBE_SUMMARY ${escapedSummary}`);
+    const markdown = [
+      '# Idlix Chromium network probe',
+      '',
+      `- Navigation: ${JSON.stringify(summary.navigation)}`,
+      `- Page title: ${JSON.stringify(summary.title)}`,
+      `- Requests/responses: ${summary.requestCount}/${summary.responseCount}`,
+      `- Hosts observed: ${summary.hosts.join(', ') || '(none)'}`,
+      `- Stream-like responses: ${JSON.stringify(summary.streamLikeResponses)}`,
+      '- API response shapes (values omitted):',
+      '```json',
+      JSON.stringify(summary.apiResponses, null, 2),
+      '```',
+      `- Errors: ${JSON.stringify(summary.errors)}`,
+      '',
+      'Signed query values are redacted; the full redacted trace is attached as an artifact.',
+      '',
+    ].join('\n');
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, markdown);
     console.log(`Wrote ${output}; navigated=${report.navigation?.status ?? 'failed'}, requests=${report.requestCount}, responses=${report.responseCount}, stream-like=${report.streamLikeResponses.length}`);
   }
   return report;
