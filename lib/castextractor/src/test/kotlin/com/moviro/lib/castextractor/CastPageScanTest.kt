@@ -52,6 +52,15 @@ class CastPageScanTest {
         assertTrue(paths.contains("api.php"))
     }
 
+    @Test fun byseCodeOnlyFromSlashEEmbeds() {
+        assertEquals("qzmkqdn8vsfz", CastPageScan.byseCodeFromEmbed("https://mfw09.org/e/qzmkqdn8vsfz"))
+        assertEquals("abc-123_X", CastPageScan.byseCodeFromEmbed("https://embed.example/e/abc-123_X/"))
+        assertEquals(null, CastPageScan.byseCodeFromEmbed("https://embed.example/watch/xyz9"))
+        assertEquals(null, CastPageScan.byseCodeFromEmbed("https://embed.example/e/"))
+        assertEquals(null, CastPageScan.byseCodeFromEmbed("https://embed.example/e/a/b"))
+        assertEquals(null, CastPageScan.byseCodeFromEmbed("not a url"))
+    }
+
     @Test fun videoIdComesFromQueryElseLastSegment() {
         assertEquals("a1b2c3", CastPageScan.videoIdFromEmbed("https://embed.example/v?id=a1b2c3&x=1"))
         assertEquals("xyz9", CastPageScan.videoIdFromEmbed("https://embed.example/watch/xyz9"))

@@ -22,6 +22,7 @@ object CastPageScan {
         Regex("""\.post\(\s*['"]([^'"]+)['"]""")
     private val API_PHP_REGEX =
         Regex("""['"]/?((?:api[\w-]*|player[\w-]*)\.php[^'"]*)['"]""")
+    private val BYSE_E_PATH_REGEX = Regex("""/e/([A-Za-z0-9_-]+)/?""")
 
     /**
      * Stream URLs referenced by [html] (absolute or resolved against
@@ -70,6 +71,22 @@ object CastPageScan {
                 ?.removePrefix("id=")
                 ?.takeIf { it.isNotBlank() }
             fromQuery ?: uri.path?.split('/')?.lastOrNull { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Byse-family file code from an embed URL (`https://<host>/e/<code>`),
+     * or null when the embed is not shaped like a Byse player. [CastResolver]
+     * uses this to route HD cast embeds to the shared Byse HTTP replay
+     * (`lib/multimovies` MMFilemoon) instead of the generic page scan.
+     */
+    fun byseCodeFromEmbed(embedUrl: String): String? {
+        return try {
+            val uri = URI(embedUrl.trim())
+            BYSE_E_PATH_REGEX.matchEntire(uri.path ?: "")?.groupValues?.get(1)
+                ?.takeIf { it.isNotBlank() }
         } catch (_: Exception) {
             null
         }

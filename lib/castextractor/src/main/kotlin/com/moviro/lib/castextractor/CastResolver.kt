@@ -8,6 +8,8 @@ import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.getPacked
 import com.lagradost.cloudstream3.utils.getQualityFromName
 import com.lagradost.cloudstream3.utils.newExtractorLink
+import com.moviro.lib.multimovies.MMFilemoon
+import com.moviro.lib.multimovies.MMNet
 import com.moviro.lib.p2pextractor.P2PResolver
 import com.moviro.lib.videonode.EmbedKind
 import com.moviro.lib.videonode.VideoNodeApi
@@ -30,10 +32,19 @@ import java.net.URI
  *
  * 1. playcdn embed (some titles route cast through playcdn) — the P2P chain;
  * 2. direct HLS embed URL;
- * 3. deep scan of the embed page (and its packed scripts) for JW/JSON stream
+ * 3. Byse-family players (`<host>/e/<code>`, e.g. the current HD cast
+ *    embeds on mfw09.org): a pure-HTTP replay of the player's own protocol
+ *    — access challenge → ECDSA attest → proof-of-work captcha → sealed
+ *    AES-GCM playback — delegated to the shared implementation in
+ *    `lib/multimovies` ([MMFilemoon]). Playback is gated on
+ *    `X-Embed-Origin` naming the parent player host (videonode), which the
+ *    embed frames are served for. Verified live end-to-end (the Chromium
+ *    probe solves the same handshake and fetches the signed master).
+ * 4. deep scan of the embed page (and its packed scripts) for JW/JSON stream
  *    URLs, plus replay of the player API the page itself calls
  *    (`POST <api>.php?id=<id>` with form `r=<referer>`, `d=<embed host>`);
- * 4. WebView sniffing — open the embed in a WebView, let the page solve its
+ *    this covers the older JW-style (SD) cast embeds;
+ * 5. WebView sniffing — open the embed in a WebView, let the page solve its
  *    challenge and start playback muted, and capture the signed master
  *    playlist request together with the exact headers it was made with
  *    (the same approach as the Vidara extractor in `lib/nekopoi`).
@@ -84,6 +95,13 @@ object CastResolver {
         playerUrl: String,
         callback: (ExtractorLink) -> Unit,
     ): Boolean {
+        // Layer 3: Byse-family handshake over pure HTTP (no page fetch, no
+        // WebView). Gated on the `/e/<code>` embed shape so JW-style embeds
+        // skip straight to the scan layers below.
+        CastPageScan.byseCodeFromEmbed(embedUrl)?.let { code ->
+            if (resolveViaByse(embedUrl, playerUrl, code, callback)) return true
+        }
+
         val embedOrigin = VideoNodeApi.originOf(embedUrl) ?: return false
         val headers = mapOf(
             "User-Agent" to VideoNodeApi.USER_AGENT,
@@ -96,7 +114,7 @@ object CastResolver {
         }
 
         if (!html.isNullOrBlank()) {
-            // Layer 3a: sources already present in the page / packed scripts.
+            // Layer 4a: sources already present in the page / packed scripts.
             val texts = listOfNotNull(
                 html,
                 runCatching { getPacked(html) }.getOrNull()?.takeIf { it != html },
@@ -116,12 +134,60 @@ object CastResolver {
                 if (found) return true
             }
 
-            // Layer 3b: replay the player API the page calls itself.
+            // Layer 4b: replay the player API the page calls itself.
             if (resolveViaPlayerApi(html, embedUrl, playerUrl, embedOrigin, callback)) return true
         }
 
-        // Layer 4: WebView sniffing (page solves its own JS challenge).
+        // Layer 5: WebView sniffing (page solves its own JS challenge).
         return resolveViaWebView(embedUrl, playerUrl, callback)
+    }
+
+    /**
+     * Byse-family handshake ([MMFilemoon]): challenge → ECDSA attest →
+     * proof-of-work captcha → sealed playback. Playback is gated on
+     * `X-Embed-Origin` naming the parent player host (the videonode host
+     * serving the iframe), because that is the embedder these frames are
+     * served for; naming the embed host itself is rejected.
+     */
+    private suspend fun resolveViaByse(
+        embedUrl: String,
+        playerUrl: String,
+        code: String,
+        callback: (ExtractorLink) -> Unit,
+    ): Boolean {
+        val embedOriginHost = VideoNodeApi.hostOf(playerUrl) ?: "videonode.de"
+        val collected = mutableListOf<ExtractorLink>()
+        val ok = try {
+            MMFilemoon.resolve(embedUrl, code, "Cast", embedOriginHost) { collected += it }
+        } catch (_: Exception) {
+            false
+        }
+        if (!ok || collected.isEmpty()) return false
+
+        // The signed CDN URL is bound to the playback session's User-Agent
+        // (MMNet.UA): fetched with any other UA the CDN answers 404, while
+        // the session UA returns the master playlist and segments (verified
+        // live). Emit the links with that UA and the embed referer so the
+        // player requests the stream exactly like the minting session did.
+        val linkHeaders = mapOf(
+            "Referer" to embedUrl,
+            "User-Agent" to MMNet.UA,
+        )
+        for (link in collected) {
+            callback(
+                newExtractorLink(
+                    source = "Cast",
+                    name = link.name.replace(" Filemoon", ""),
+                    url = link.url,
+                    type = link.type,
+                ) {
+                    this.referer = embedUrl
+                    this.headers = link.headers + linkHeaders
+                    this.quality = getQualityFromName(link.name)
+                }
+            )
+        }
+        return true
     }
 
     private suspend fun resolveViaPlayerApi(

@@ -202,8 +202,14 @@ object MMFilemoon {
             extraHeaders = mapOf(
                 "X-Captcha-Token" to captchaToken,
                 "X-Embed-Origin" to embedOrigin,
-                "X-Embed-Referer" to "https://$embedOrigin/e/$code",
-                "X-Embed-Parent" to "https://$embedOrigin/e/$code",
+                // Referer/parent describe the embed frame URL itself (hosted
+                // on the player host), while X-Embed-Origin names the allowed
+                // embedding parent. Callers whose parent host equals the
+                // player host (bysetayico embeds) see identical values to
+                // before; LK21 cast embeds (mfw09.org frames embedded from
+                // videonode) were verified live against this split.
+                "X-Embed-Referer" to "https://$playerHost/e/$code",
+                "X-Embed-Parent" to "https://$playerHost/e/$code",
             ),
             useCookies = true,
         )?.let { (code2, text) ->
