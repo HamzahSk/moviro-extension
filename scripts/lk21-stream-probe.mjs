@@ -284,9 +284,15 @@ export function extractPowSnippets(text, maxWindows = 5) {
   const src = String(text || '').slice(0, 300000);
   if (!src) return '';
   const hits = [];
-  const re = /nonce|difficulty|solution|pow_token|powToken|leading|sha256|digest/i;
+  // API field names appear only in app/solver code, not in vendored hash
+  // internals — prioritise them; fall back to generic solver vocabulary.
+  const re = /pow_nonce|pow_token|difficulty|solution(?![A-Za-z])|nonce(?![A-Za-z])/gi;
   let m;
   while ((m = re.exec(src)) && hits.length < 40) hits.push(m.index);
+  if (!hits.length) {
+    const re2 = /sha256|leading/i;
+    while ((m = re2.exec(src)) && hits.length < 40) hits.push(m.index);
+  }
   const windows = [];
   for (const idx of hits) {
     const start = Math.max(0, idx - 170);
@@ -294,6 +300,12 @@ export function extractPowSnippets(text, maxWindows = 5) {
     if (windows.some((w) => idx >= w.start && idx <= w.end)) continue;
     windows.push({ start, end, text: src.slice(start, end) });
     if (windows.length >= maxWindows) break;
+  }
+  // Bundlers tend to append app code after vendor blobs; always include a
+  // tail window when the keyword hits did not already cover the end.
+  const tailStart = Math.max(0, src.length - 1300);
+  if (!windows.some((w) => w.end >= tailStart)) {
+    windows.push({ start: tailStart, end: src.length, text: src.slice(tailStart) });
   }
   return windows.map((w) => w.text.replace(/\s+/g, ' ')).join(' … ');
 }
@@ -437,16 +449,17 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
     if (req.resourceType() === 'script') sniff.scriptSrcs.push(url);
   };
   page.on('request', onRequest);
+  const pendingBodies = [];
   page.on('response', (res) => {
     const url = res.url();
     if (/\/pow-[^/]+\.js(?:\?|$)/i.test(url) && !sniff.powText) {
-      res.text().then((body) => { sniff.powText = String(body || ''); }).catch(() => {});
+      pendingBodies.push(res.text().then((body) => { sniff.powText = String(body || ''); }).catch(() => {}));
       return;
     }
     if (/access\/(challenge|attest)|\/embed\/(captcha|playback)/i.test(url)) {
       const entry = { tail: url.split('/').slice(-2).join('/').split('?')[0], status: res.status(), bodySample: '' };
       sniff.apiResponses.push(entry);
-      res.text().then((body) => { entry.bodySample = String(body || '').slice(0, 380); }).catch(() => {});
+      pendingBodies.push(res.text().then((body) => { entry.bodySample = String(body || '').slice(0, 500); }).catch(() => {}));
     }
     if (!/challenge|pow|captcha|attest|verify|api\.php|\/api\//i.test(url)) return;
     if (sniff.interestingResponses.length >= 12) return;
@@ -493,6 +506,12 @@ async function sniffSpaPlayer(context, embedUrl, playerOrigin) {
   } catch (error) {
     sniff.error = sniff.error || String(error).slice(0, 240);
   } finally {
+    // Let in-flight XHR/JS body reads settle before closing the page,
+    // otherwise late bodies (captcha/verify/playback) are lost.
+    await Promise.race([
+      Promise.allSettled(pendingBodies),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
     await page.close().catch(() => {});
   }
   sniff.scriptSrcs = [...new Set(sniff.scriptSrcs)].slice(0, 40);
