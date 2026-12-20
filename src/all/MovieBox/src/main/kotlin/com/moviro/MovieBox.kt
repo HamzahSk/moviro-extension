@@ -14,7 +14,7 @@ class MovieBox : MainAPI() {
 
     override var name = "MovieBox"
     override val hasMainPage = true
-    override var lang = "id"
+    override var lang = "en"
     override val hasDownloadSupport = true
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries, TvType.Anime)
 
@@ -135,7 +135,7 @@ class MovieBox : MainAPI() {
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val rankingId = request.data
-        val raw = apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$rankingId&page=$page&perPage=12")
+        val raw = apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$rankingId&page=$page&perPage=30")
         val items = toSubjectList(raw)
             .mapNotNull { toSearchResponseFromSubject(it) }
             .distinctBy { it.url }
@@ -177,9 +177,13 @@ class MovieBox : MainAPI() {
             }
         }
 
+        // Search fallback spans several pages of every known ranking section so results
+        // remain useful when the site's dedicated search endpoint is unavailable.
         val pools = mainPage.flatMap { (_, id) ->
-            val r = apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$id&page=1&perPage=20")
-            toSubjectList(r)
+            (1..3).flatMap { page ->
+                val r = apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$id&page=$page&perPage=30")
+                toSubjectList(r)
+            }
         }
 
         return pools

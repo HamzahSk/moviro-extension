@@ -1,7 +1,7 @@
-version = 6
+version = 7
 
 cloudstream {
-    language = "id"
+    language = "all"
     authors = listOf("RockyRec")
     status = 1
     tvTypes = listOf("Anime", "Movie", "TvSeries")
