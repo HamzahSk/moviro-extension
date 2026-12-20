@@ -20,10 +20,58 @@ class MovieBox : MainAPI() {
 
     private var bearerToken: String? = null
 
+    // Katalog beranda diambil dari operatingList /wefeed-h5api-bff/home (host=movibox.net)
+    // dan tab Movie (/wefeed-h5api-bff/tab-operating?tabId=ONEROOM_MOVIE). Setiap id
+    // adalah itemDataId untuk /wefeed-h5api-bff/ranking-list/content.
+    private val mostTrendingCatalogId = "trending"
+
     override val mainPage = mainPageOf(
+        // Katalog lama tetap dipertahankan
         "872031290915189720" to "Trending",
+        "6528093688173053896" to "Trending Indonesia",
+        mostTrendingCatalogId to "Most Trending",
+        // Katalog beranda MovieBox
+        "1232643093049001320" to "Popular Series",
+        "997144265920760504" to "Popular Movie",
+        "8216283712045280" to "Nollywood Movie",
+        "3130672938110833528" to "Adult Animation",
+        "7219449993227633120" to "Epic Fantasy",
+        "8785384881686725944" to "Comedy",
+        "1746633591129342248" to "Teen Romance",
+        "4771418302981753176" to "Christmas Movies 2026",
+        "7317586330186645624" to "Superhero Series",
+        "8892055635953697752" to "BL Story",
+        "3741804521853438336" to "Bet+",
+        "6978603205429526968" to "Action & Thriller",
+        "5475136475249497544" to "Gangster",
+        "6934224112055632896" to "Teen Fantasy",
         "4380734070238626200" to "K-Drama: New Release",
-        "6528093688173053896" to "Trending Indonesia"
+        "173752404280836544" to "C-Drama",
+        "62133389738001440" to "Anime (English Dubbed)",
+        "7269188813871016696" to "Action Movies",
+        "2529702013798074864" to "New Releases 2026",
+        "8109661952110199232" to "Hot Returnings 2026",
+        "8614980535946986176" to "Horror Movies",
+        "9139789616411735224" to "Romance",
+        "2951168121995940264" to "Trending Short Drama",
+        "8505361996374835640" to "Must-watch Black Shows",
+        // Katalog tambahan dari tab Movie
+        "8599868521717400352" to "Comedies",
+        "5943238251027776368" to "Crime",
+        "7132534597631837112" to "Animation",
+        "3733324440176945520" to "Disaster",
+        "8049887023940913872" to "Top 200 All Time Box Office",
+        "7970988725969079736" to "2026 Worldwide Box Office",
+        "6243185319437820776" to "Black Women Movie",
+        "5938715630600946768" to "Marvel Movies",
+        "8981852519202701864" to "DC Movies",
+        "7486582804437256712" to "Adventure",
+        "6081207125081048720" to "Fantasy World",
+        "1350023621535745112" to "Live-Action Animated Fantasy",
+        "6959615142129027056" to "Epic Fantasy 👑",
+        "6831003342882626360" to "IMDb Top 250",
+        "1936156908625297928" to "Zombies Attacking!",
+        "6657093569926808248" to "The End of The World"
     )
 
     private val baseHeaders = mapOf(
@@ -134,8 +182,14 @@ class MovieBox : MainAPI() {
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
-        val rankingId = request.data
-        val raw = apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$rankingId&page=$page&perPage=30")
+        val raw = if (request.data == mostTrendingCatalogId) {
+            // /subject/trending memakai halaman berbasis 0; halaman CloudStream berbasis 1.
+            val apiPage = (page - 1).coerceAtLeast(0)
+            apiGetWithToken("/wefeed-h5api-bff/subject/trending?page=$apiPage&perPage=30")
+        } else {
+            val rankingId = request.data
+            apiGetWithToken("/wefeed-h5api-bff/ranking-list/content?id=$rankingId&page=$page&perPage=30")
+        }
         val items = toSubjectList(raw)
             .mapNotNull { toSearchResponseFromSubject(it) }
             .distinctBy { it.url }
