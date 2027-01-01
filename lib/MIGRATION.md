@@ -61,7 +61,7 @@ fitur yang dijelaskan pada bagian deduplikasi.
 | `mixdropextractor` / MixDropExtractor | mixdrop.ag | subtitle/audio, unpacking JS |
 | `movy` | api.wecollege.net | 18 lane, seed/cache, dekripsi mvm1, kualitas, subtitle, header |
 | `mp4uploadextractor` / Mp4uploadExtractor | www.mp4upload.com | MP4/direct, unpacking JS |
-| `nekopoi` / Playmogo, Streampoi, Vidara | playmogo.com, streampoi.com, vidara.to | HLS / kualitas, subtitle/audio, WebView, unpacking JS |
+| `playmogoextractor` / Playmogo | playmogo.com | HLS / kualitas, token pass_md5 |
 | `okruextractor` / OkruExtractor | ok.ru | HLS / kualitas, DASH/adaptive |
 | `omniembedextractor` / OmniEmbedExtractor | host dinamis | MP4/direct, subtitle/audio |
 | `pixeldrainextractor` / PixelDrainExtractor | pixeldrain.com | link langsung / header |
@@ -93,7 +93,6 @@ fitur yang dijelaskan pada bagian deduplikasi.
 | `vudeoextractor` / VudeoExtractor | vudeo.co | link langsung / header |
 | `youruploadextractor` / YourUploadExtractor | www.yourupload.com | link langsung / header |
 | `youtubeextractor` / YoutubeExtractor | www.youtube.com | subtitle/audio |
-| `xvideosextractor` / XvideosSession | www.xvideos.com | HLS / kualitas, MP4/direct, cookie mode, parser listing/detail |
 
 Pustaka pendukung yang ikut dikonversi dan didaftarkan: `cloudflareinterceptor`, `core`, `cryptoaes`, `drivelinkresolver`, `hlsdash`, `hlssegment`, `m3u8server`, `playlistutils`, `synchrony`, `unpacker`.
 `drivelinkresolver` mempertahankan resolver redirect/form/cookie ke halaman file;
@@ -105,7 +104,7 @@ Pustaka pendukung yang ikut dikonversi dan didaftarkan: `cloudflareinterceptor`,
 | --- | --- |
 | `Ca3dExtractors.kt`, `YunshanExtractors.kt` | `embedded/EmbeddedExtractors.kt`: dispatcher tunggal. Varian Yunshan mempunyai kualitas OK.ru dan fallback MP4 lebih lengkap. Parsing host kemudian digabung ke kelas global masing-masing. |
 | `Nimegamiextractors.kt`, `OtakudesuExtractors.kt` | `filehosts/FileHosts.kt`: satu KrakenFiles, dengan URL view/embed Otakudesu, deteksi kualitas Nimegami, dan referer halaman; Berkasdrive serta Filedon tetap tersedia. |
-| `NekopoiExtractors.kt`, `Anichin.extractPlaymogo` | `nekopoi/NekopoiExtractors.kt`: Playmogo dengan deteksi kualitas dan token; Streampoi packed/plain HLS serta Vidara WebView tetap disimpan. Dood host lain memakai `DoodExtractor`. |
+| `Anichin.extractPlaymogo` | `playmogoextractor/PlaymogoExtractor.kt`: Playmogo dengan deteksi kualitas dan token. Dood host lain memakai `DoodExtractor`. |
 | `Anichin.extractOkru`, CA3D/Yunshan OK.ru, library OK.ru | `okruextractor/OkruExtractor.kt`: metadata object/string, HLS, DASH ondemand, MP4 semua kualitas, parser legacy, dan header. |
 | `Anichin.extractDailymotion`, `Donghub.extractDailymotion`, CA3D/Yunshan Dailymotion, library Dailymotion | `dailymotionextractor/DailymotionExtractor.kt`: metadata publik dan short/embed URL, subtitle, fallback master, alur password yang sudah ada, audio terpisah, dan adapter fMP4 ke DASH. |
 | `Anichin.extractRumble`, library Rumble | `rumbleextractor/RumbleExtractor.kt`: API MP4 multi-kualitas lebih dahulu, lalu HLS. |
@@ -255,7 +254,7 @@ Snapshot Arab 13 modul di atas tetap sebagai riwayat.
 | Keluarga / sumber | Keputusan runtime dan kemampuan yang dipertahankan |
 | --- | --- |
 | UniversalExtractor Anime4up/Egydead/LarozaTv/Shahid4u, Extractor MyCima/Cimalight/Wecima | Satu `arabichosts`: versi dengan kualitas hint-priority, normalisasi URL, base64 whitespace dan invalid hex yang aman, semua domain/alias. Legacy Packer count/dictionary mismatch dari versi lama digabung sebagai fallback; bukan dihapus demi parser yang lebih ketat. |
-| Dood/Playmogo/MyVidPlay | `doodextractor` global: redirect/referer/cookie, title quality dan subtitle lama tetap; pass_md5 single/double quote dan request XHR/UA sumber digabung. Adapter nama/domain tidak menyimpan parser duplikat. Playmogo nekopoi tetap mempunyai protokol/token berbeda dan tidak diganti. |
+| Dood/Playmogo/MyVidPlay | `doodextractor` global: redirect/referer/cookie, title quality dan subtitle lama tetap; pass_md5 single/double quote dan request XHR/UA sumber digabung. Adapter nama/domain tidak menyimpan parser duplikat. Playmogo tetap mempunyai protokol/token berbeda dan tidak diganti. |
 | OK.ru | `okruextractor` global: metadata object/string, semua kualitas MP4/HLS/DASH lama; videoembed, elemen data-options umum dan hlsMasterPlaylistUrl sumber ditambahkan. |
 | StreamTape | `streamtapeextractor`: mirror input dipertahankan; robotlink/ideoolink single/double quote, concat/substring, query &stream, header dan subtitle dipertahankan. Parser pure diuji fixture. |
 | MixDrop | `mixdropextractor`: packed/plain, single/double quote, URL relatif/protocol-relative dan remote subtitles; header dan subtitle eksternal lama tetap. |
@@ -333,29 +332,7 @@ refresh/PlaybackInfo fallback/subtitle/direct+HLS. Test runtime serialization da
 cryptography hanya dipakai API CloudStream dalam JVM, bukan dependency plugin.
 
 
-## XVideos dan perbaikan artefak ganda — 11 Desember 2026
-
-### XVideos
-
-| Aspek | Keputusan |
-| --- | --- |
-| Sumber perilaku | `xvideos-toolkit.js` di root (bukan dependency runtime) diport ke `lib/xvideosextractor`; tidak ada Node/Chromium atau npm di build Android. |
-| Katalog | Beranda `/` + `/new/<n>`, best bulanan `/best/<YYYY-MM>[/n]`, tag `/tags/<slug>[/n]`, pencarian `/?k=&p=` (indeks `p` 0-based, berbeda dari beranda), detail `/video.<eid>/<slug>`, rekomendasi dari `var video_related`. |
-| Mode | Preferensi disimpan di `SharedPreferences` provider; sesi memakai cookie `session_token`. POST `/switch-sexual-orientation/<mode>/<from>` terverifikasi 302 untuk straight/gay/trans dan 404 untuk lesbian, sehingga lesbian memakai `/tags/lesbian` tanpa POST. Cookie `Set-Cookie` dipecah per baris (bukan koma; `Expires` mengandung koma) dan menyimpan domain/path/expiry/secure/HttpOnly. Respons dari mode lama dibuang lewat penghitung epoch; preferensi diterapkan ulang bila `session_token` hilang. |
-| Playback | `setVideoHLS` (master + varian relative), `setVideoUrlHigh` (360p), `setVideoUrlLow` (240p). Query bertanda tangan dipertahankan; referer/UA dikirim ke CDN tanpa cookie situs. Tidak ada URL halaman HTML yang dikembalikan. |
-| Konten | Seluruh metadata, katalog, pencarian, rekomendasi, dan detail memakai `TvType.NSFW`; provider `src/all/XVideos` versi 2. |
-
-Probe manual terhadap situs publik (harness sementara, tidak dikomit): beranda 48 item,
-halaman 2 berbeda 27 item, pencarian 27, best 26, gay 47, trans 48, lesbian 24;
-master HLS 200 dengan varian 360p/480p/1080p, media playlist 66 segmen, satu segmen
-`video/mp2t` 200 dengan sync byte `0x47`; MP4 `Range: bytes=0-1023` menjawab 206
-`video/mp4` dengan `ftyp`. Playback di player Moviro belum diuji dalam sesi ini.
-
-Batasan: sesi lesbian memakai tag listing; pencarian tetap mengikuti orientasi
-cookie terakhir (straight/gay/trans), karena situs tidak menyediakan orientasi
-lesbian pada endpoint switch. Komentar dan unduhan toolkit tidak diport karena
-API CloudStream tidak menampilkan keduanya sebagai katalog.
-
+## Perbaikan artefak ganda — 11 Desember 2026
 ### Artefak `.cs3` ganda (dilaporkan sebagai kegagalan Okru)
 
 Build root gagal pada `:make` dengan `Entry the-movies-flix.cs3 is a duplicate
@@ -404,92 +381,3 @@ AAC-LC/HE-AAC, dimensi, adaptation set audio, URL bertanda tangan, header/cookie
 init segment, byte range upstream/downstream, serta video tanpa audio terpisah.
 Build dan suite Gradle tidak dijalankan karena instruksi pengguna melarang build
 serta unduhan modul lokal; playback di aplikasi belum diverifikasi.
-
-## xHamster (library baru, 12 Desember 2026)
-
-`lib/xhamsterextractor` dibuat baru untuk provider `src/all/Xhamster`; tidak ada
-implementasi xHamster aktif sebelumnya di repo, jadi tidak ada kode lama yang
-digabung atau dihapus. Toolkit `xhamster-toolkit.js` tetap dipertahankan sebagai
-referensi dan tidak dipakai saat runtime.
-
-Perbandingan kontrak toolkit dengan respons situs aktual (diperiksa 12 Des 2026):
-
-| Kontrak toolkit | Temuan live | Keputusan implementasi |
-| --- | --- | --- |
-| Sumber diacak sebagai **hex** dengan tabel algoritma di kode (`BYTE_ALGORITHMS`) | Halaman mengirim string **base64** (`xplayerSettings.sources.hls.h264.url`, ±183 karakter) dengan layout `ciphertext || int32_le(header)` | `XhamsterCipher` memakai decoder base64 tabel kunci + generator `of()` yang diekstrak dari bundle player dan diverifikasi lewat vector offline; `decipherFormatUrl` hex toolkit tidak dipakai untuk jalur playback. |
-| HLS utama dibuka dari `xplayerSettings.sources.hls.h264.url` | Decoder sumber terenkripsi belum berhasil direproduksi penuh untuk korpus live (semua kandidat checksum/printable gagal), sedangkan halaman detail selalu mem-preload master HLS yang sama secara **tidak terenkripsi** | Provider memakai `<link rel="preload" … as="fetch">` (master yang benar-benar dipakai player di browser) sebagai sumber HLS pertama; sumber terenkripsi tetap di-decode dan dipakai bila valid, kalau tidak dilewati. Prelaod diuji live: master 200 `application/vnd.apple.mpegurl`, varian 200, segmen 206 `video/MP2T` dengan sync byte TS. |
-| Pagination straight `/new/N` | `/new/2` menjawab 404; `/newest?page=2` mengembalikan halaman 1; `/newest/2` memberi kartu berbeda | Pagination memakai suffix path (`/newest/<n>`, `/gay/newest/<n>`, `/shemale/newest/<n>`). |
-| Kartu listing dari HTML | Kartu di atas lipatan dirender sebagai skeleton dengan teks bertopeng (`***`) | Kartu diambil dari `window.initials` (`layoutPage`/`searchResult` → `videoThumbProps`), HTML dipakai sebagai fallback; nama uploader bertopeng tidak ditampilkan. |
-| Mode lewat cookie `x_content_preference_index` | `/search/<q>` mengikuti cookie, tetapi `/gay`/`/shemale` hanya tersedia di bawah prefix path | Mode dikirim sebagai cookie sekaligus prefix path; perubahan mode menaikkan epoch agar respons lama tidak menimpa cookie jar. |
-
-Variasi yang belum dapat diverifikasi: varian MP4 (`videoModel.sources`) dan
-jalur `/api/front/player/video-list/<id>` untuk rekomendasi. Keduanya dipertahankan
-sebagai jalur opsional dengan fallback (rekomendasi dari `relatedVideosComponent`,
-atau kosong) dan tidak diklaim berfungsi hanya karena kode tersedia.
-
-## Xhamster catalogue metadata and search pagination (2026-12-12)
-
-Compared the active parser/session/provider, initial Git snapshot and root
-`xhamster-toolkit.js` without replacing the production playback implementation.
-HTML `data-previewvideo` is a video; `previewThumbURL` in existing JSON fixtures
-is a WebP image. Related `trailerURL` is a WebM preview. These variants remain
-separate: only validated video fields populate internal catalogue metadata;
-trailers/previews never become full playback sources. JSON title/poster wins,
-with missing preview filled from the matching HTML card. Xhamster is the only
-consumer of xhamsterextractor and its provider version advances to 3.
-
-The resolved CloudStream API supports official paged search but does not expose
-`videoPreview` on SearchResponse or supported extra metadata. Preview delivery
-therefore remains blocked at that external API boundary. See
-[the contract, inventory and verification limits](../docs/catalogue-metadata.md).
-Offline regression tests cover preview variants and real session page/query/mode
-requests. Pagination now requires explicit source evidence rather than card count.
-
-## Xhamster preview recheck (2026-12-13)
-
-Follow-up: the version 4 provider transports parsed preview metadata through a
-delegating SearchResponse with public getVideoPreview/getVideoPreviewHeaders
-getters. The sibling Moviro app reads these generically before mapping cards;
-getYear preserves concrete movie metadata. Shared CloudStream ABI, parser,
-session, playback, query encoding and cookie contracts remain unchanged. Only
-Xhamster consumes this library. Preview headers explicitly carry Referer/UA,
-independently of poster metadata. No local Gradle build/test or device playback
-was performed, per the user’s instruction; see docs/catalogue-metadata.md.
-
-Audited the active snapshot `d461c7b`, Kotlin parser/model/session, provider and
-all dependency call sites before editing. No extractor implementation was
-replaced. The standalone toolkit's `mapThumbItem` incorrectly exposed image
-`previewThumbURL` as `preview`; it now prioritizes the captured `trailerURL`
-video candidate and applies the same conservative MP4/WebM URL check as Kotlin.
-HTML `data-previewvideo` uses that check too. Image thumbnails, detail URLs,
-full playback, mode/cookies and pagination retain their separate contracts.
-
-Chromium inspection of home, search and recommendation detail pages reached a
-regional age-verification wall (HTTP 200), without cards or video responses.
-Actual preview bytes, headers and extensionless formats remain unverified;
-existing captures are not proof of live media availability. Do not remove
-compatibility fallbacks or infer absence of previews from this result.
-See `docs/catalogue-metadata.md` for observations and the still-missing upstream
-SearchResponse/builder/DTO/UI contract. Shared sanitized fixtures cover all
-three parser routes and toolkit recommendations. Only toolkit/tests/docs change;
-no provider runtime artifact or version changes in this recheck.
-
-## XVideos catalogue preview and paged search — 13 Desember 2026
-
-Audited clean `161982c`, toolkit parser/listing/related callers, active session,
-provider/preferences/plugin and all dependencies before editing. Only
-`src/all/xvideos` consumes `xvideosextractor`; provider version 5 → 6. HLS/MP4,
-signed query/variant handling, cookie/orientation and lesbian tag semantics stay
-intact. Preview is independent optional catalogue metadata from `data-pvv`,
-`data-video.previewVideo` or related `ipu`, never poster/sprite/trailer/playback.
-Chromium public DOM and actual HTTP 200 video/mp4 bytes (`ftyp`) verified data-pvv
-on home/search and ipu on related items. JSON previewVideo, WebM and relative URL
-variants remain fixture-only; unknown extensionless media stays absent.
-
-Provider uses official paged search with 0-based `p` and explicit next-page
-metadata, retaining legacy first-page search. Parser adds the toolkit's explicit
-active data-page successor fallback without count heuristics. Generic optional
-getVideoPreview/getVideoPreviewHeaders getters follow the Xhamster convention.
-Sibling `../Freepi-Agent` is absent, so application mapping/cache/cursor/UI and
-device playback cannot be verified. No existing compatibility route was removed.
-See [audit, live evidence and consumer requirements](../docs/xvideos-catalogue.md).

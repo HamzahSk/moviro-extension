@@ -47,7 +47,7 @@ import java.net.URI
  * 5. WebView sniffing — open the embed in a WebView, let the page solve its
  *    challenge and start playback muted, and capture the signed master
  *    playlist request together with the exact headers it was made with
- *    (the same approach as the Vidara extractor in `lib/nekopoi`).
+ *   .
  *
  * Every emitted link keeps the referer/headers its source was fetched with.
  */

@@ -45,12 +45,12 @@ Aturan penamaan:
 Modul yang ada:
 
 ```
-src/all/ : BilibiliTV, JustPlay, Movy, MultiMovies, NetNaija, NetNaijaBox, Play4U, TheMoviesFlix, TorrentsV1, XVideos, YouTube
+src/all/ : BilibiliTV, JustPlay, Movy, MultiMovies, NetNaija, NetNaijaBox, Play4U, TheMoviesFlix, TorrentsV1, YouTube
 src/ar/ : 5TV, Aflaam, Akwam, AlooyTV, AnimePhoenix, AnimeRift, AnimeWitcher, Anime3rb, Anime4up, Animerco, ArabicToons, Asia2TV, Bristege, Carateen, Cartoony, Cee, CimaClub, Cimalight, Cimatn, Cinemana, CleanWatch, ConanAraby, DimaToon, EgyBest, EgyWatch, EgyDead, Elif, FaselHDX, Krmzy, LarozaTV, LodyNet, MyCima, OscarTV, PGMED, Qeseh, QFilm, ShahidWBas, Shahid4U, StarDima, SyriaLive, TopCima, TukTukCima, TuniflexBlog, Tuniflix, TVGarden, Viu, Vodu, WeCima, WitAnime, YacineTV
 src/bn/ : BanglaPlex, BDIXBDIPTV, BDIXCircleFTP, BDIXCloudTV, BDIXDflix, BDIXDhakaFlix, BDIXRoarZone, CineDoze, EMWBD, MLSBD
-src/en/ : AniChan, AniHosts, AniKotoAnime, AniLight, AniPM, AniSuge, AniWaves, Anidap, ANV, ArrowTV, DamiTV, GoTaku, Hanime, Kdesa, LiveTV, MoviPK, Nepu, NineAnime, RaghavAnime, ReAnime, ReplayMatch, TwoDHive, VegaMovies, XAnime
+src/en/ : AniChan, AniHosts, AniKotoAnime, AniLight, AniPM, AniSuge, AniWaves, Anidap, ANV, ArrowTV, DamiTV, GoTaku, Kdesa, LiveTV, MoviPK, Nepu, NineAnime, RaghavAnime, ReAnime, ReplayMatch, TwoDHive, VegaMovies, XAnime
 src/hi/ : 9KMovies, AnimeWorldIndia, EliteStreams, HDHub4U, HiCine, LiveTGTV, MP4Moviez, RareAnimesIndia, Toonix
-src/id/ : Anichin, Animasu, AnimeInWeb, AnimeIndo, BlurayUFR, CA3D, Donghub, GfyMultimedx, Idlix, Kuramanime, Kuronime, LayarAsia, LK21, MovieBox, NekoPoi, Nimegami, Oploverz, Otakudesu, Pahe, PusatFilm, Rebahin, SemiRebahin, Sokuja, YunshanID
+src/id/ : Anichin, Animasu, AnimeInWeb, AnimeIndo, BlurayUFR, CA3D, Donghub, GfyMultimedx, Idlix, Kuramanime, Kuronime, LayarAsia, LK21, MovieBox, Nimegami, Oploverz, Otakudesu, Pahe, PusatFilm, Rebahin, Sokuja, YunshanID
 src/th/ : AnimeTH
 ```
 

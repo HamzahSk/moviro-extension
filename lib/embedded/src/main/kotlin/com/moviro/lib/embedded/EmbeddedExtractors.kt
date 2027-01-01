@@ -17,7 +17,7 @@ import com.moviro.lib.okruextractor.OkruExtractor
 import com.moviro.lib.vidhideextractor.VidHideExtractor
 import com.moviro.lib.rumbleextractor.RumbleExtractor
 import com.moviro.lib.doodextractor.DoodExtractor
-import com.moviro.lib.nekopoi.Playmogo
+import com.moviro.lib.playmogoextractor.Playmogo
 import com.moviro.lib.core.fixUrl
 import java.net.URLDecoder
 

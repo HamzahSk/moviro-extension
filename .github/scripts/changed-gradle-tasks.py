@@ -138,10 +138,7 @@ def main() -> int:
         reason = "only changed library tests and dependent/changed providers"
 
     run_js = any(
-        path == "xvideos-toolkit.js"
-        or path == "xhamster-toolkit.js"
-        or (path.startswith("tests/") and path.endswith(".mjs"))
-        for path in changed
+        path.startswith("tests/") and path.endswith(".mjs") for path in changed
     )
 
     write_output("gradle_tasks", " ".join(gradle_tasks))

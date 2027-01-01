@@ -7,5 +7,5 @@ dependencies {
     implementation(project(":lib:vidhideextractor"))
     implementation(project(":lib:rumbleextractor"))
     implementation(project(":lib:doodextractor"))
-    implementation(project(":lib:nekopoi"))
+    implementation(project(":lib:playmogoextractor"))
 }
