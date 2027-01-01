@@ -159,10 +159,18 @@ jobs:
             return 1
           }
 
-          if pick "secrets.PAT_TOKEN" "$PAT"; then
-            echo "source=PAT_TOKEN" >> "$GITHUB_OUTPUT"
-          elif pick "GITHUB_TOKEN" "$GH"; then
+          # GITHUB_TOKEN tidak bisa diverifikasi lewat .permissions.push di API
+          # repo (selalu false untuk token instalasi Actions), padahal workflow
+          # ini sudah mendeklarasikan permissions: contents: write di atas.
+          # Jadi token bawaan dipakai langsung; PAT hanya cadangan.
+          if [ -n "$GH" ]; then
+            echo "::add-mask::$GH"
+            printf '%s' "$GH" > "$TOKEN_FILE"
+            chmod 600 "$TOKEN_FILE"
+            echo "Token dipakai: GITHUB_TOKEN (contents: write dari workflow)"
             echo "source=GITHUB_TOKEN" >> "$GITHUB_OUTPUT"
+          elif pick "secrets.PAT_TOKEN" "$PAT"; then
+            echo "source=PAT_TOKEN" >> "$GITHUB_OUTPUT"
           else
             echo "::error::Tidak ada token yang bisa push ke $REPO."
             echo "::error::Perbaiki salah satu: (a) buat PAT baru (classic: scope 'repo' / fine-grained: Contents read+write) lalu simpan sebagai secret PAT_TOKEN, atau (b) Settings > Actions > General > Workflow permissions > Read and write."
