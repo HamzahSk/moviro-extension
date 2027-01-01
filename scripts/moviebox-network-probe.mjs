@@ -350,6 +350,222 @@ async function probeApi(report) {
     }
   }
 
+  // --- v2: authenticated variants (bearer + cookie + Origin, as the web
+  // player and sibling aoneroom extensions send), search/filter/detail-rec,
+  // play for fresh catalogue titles, and language localisation of /home.
+  const auth = bearer
+    ? { Authorization: `Bearer ${bearer}`, Cookie: `token=${bearer}`, Origin: ORIGINS[0] }
+    : { Origin: ORIGINS[0] };
+  api.v2 = {};
+
+  api.v2.searchVariants = {};
+  const searchVariants = [
+    ['bearer-cookie-noSubjectType', { keyword: 'Avengers', page: 1, perPage: 20 }, auth],
+    ['bearer-cookie-perPage0', { keyword: 'Avengers', page: 1, perPage: 0, subjectType: 0 }, auth],
+    ['noAuth-perPage0', { keyword: 'Avengers', page: 1, perPage: 0, subjectType: 0 }, { Origin: ORIGINS[0] }],
+    ['bearer-cookie-series', { keyword: 'Avengers', page: 1, perPage: 20, subjectType: 2 }, auth],
+  ];
+  for (const [label, body, headers] of searchVariants) {
+    try {
+      const r = await apiFetch('/wefeed-h5api-bff/subject/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body,
+      });
+      const items = r.json?.data?.items ?? [];
+      api.v2.searchVariants[label] = {
+        status: r.status,
+        code: r.json?.code ?? null,
+        message: r.json?.message ?? null,
+        dataKeys: r.json?.data ? Object.keys(r.json.data) : null,
+        pager: r.json?.data?.pager ?? null,
+        counts: r.json?.data?.counts ?? null,
+        count: Array.isArray(items) ? items.length : null,
+        types: Array.isArray(items) ? [...new Set(items.map((s) => s?.subjectType))] : [],
+        first: subjectSummary(items?.[0]),
+        titles: Array.isArray(items) ? items.slice(0, 8).map((s) => s?.title) : [],
+      };
+    } catch (e) {
+      api.v2.searchVariants[label] = { error: String(e?.message ?? e).slice(0, 160) };
+    }
+  }
+
+  // subject/filter channels (1 movie, 2 series, 1006 anime in sibling code)
+  api.v2.filter = {};
+  for (const [label, channelId, sort] of [
+    ['movie-latest', 1, 'Latest'],
+    ['series-latest', 2, 'Latest'],
+    ['anime-hottest', 1006, 'Hottest'],
+    ['shortdrama-guess7', 7, 'Latest'],
+  ]) {
+    try {
+      const r = await apiFetch('/wefeed-h5api-bff/subject/filter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth },
+        body: { page: 1, perPage: 24, channelId, sort },
+      });
+      const items = r.json?.data?.items ?? r.json?.data?.subjectList ?? [];
+      api.v2.filter[label] = {
+        status: r.status,
+        code: r.json?.code ?? null,
+        dataKeys: r.json?.data ? Object.keys(r.json.data) : null,
+        pager: r.json?.data?.pager ?? null,
+        count: Array.isArray(items) ? items.length : null,
+        types: Array.isArray(items) ? [...new Set(items.map((s) => s?.subjectType))] : [],
+        first: subjectSummary(items?.[0]),
+      };
+    } catch (e) {
+      api.v2.filter[label] = { error: String(e?.message ?? e).slice(0, 160) };
+    }
+  }
+
+  // GET /filter?channelId=2 as the tv-series page calls it
+  try {
+    const r = await apiFetch('/wefeed-h5api-bff/filter?channelId=2', { headers: auth });
+    api.v2.filterPage = {
+      status: r.status,
+      code: r.json?.code ?? null,
+      dataKeys: r.json?.data ? Object.keys(r.json.data) : null,
+      shape: shapeOf(r.json?.data),
+    };
+  } catch (e) {
+    api.v2.filterPage = { error: String(e?.message ?? e).slice(0, 160) };
+  }
+
+  // detail-rec recommendations
+  try {
+    const r = await apiFetch(
+      `/wefeed-h5api-bff/subject/detail-rec?subjectId=${THOR_ID}&page=1&perPage=12`,
+      { headers: auth },
+    );
+    const items = r.json?.data?.items ?? [];
+    api.v2.detailRec = {
+      status: r.status,
+      code: r.json?.code ?? null,
+      count: Array.isArray(items) ? items.length : null,
+      first: subjectSummary(items?.[0]),
+      titles: Array.isArray(items) ? items.slice(0, 6).map((s) => s?.title) : [],
+    };
+  } catch (e) {
+    api.v2.detailRec = { error: String(e?.message ?? e).slice(0, 160) };
+  }
+
+  // home localisation: does X-Request-Lang change the operating list?
+  api.v2.homeLang = {};
+  for (const lang of ['id', 'in', 'id-ID']) {
+    try {
+      const r = await apiFetch('/wefeed-h5api-bff/home?host=moviebox01.com', {
+        headers: { ...auth, 'X-Request-Lang': lang },
+      });
+      const sections = collectSections(r.json?.data);
+      api.v2.homeLang[lang] = {
+        status: r.status,
+        code: r.json?.code ?? null,
+        sectionCount: sections.length,
+        titles: sections.map((s) => s.title),
+      };
+    } catch (e) {
+      api.v2.homeLang[lang] = { error: String(e?.message ?? e).slice(0, 160) };
+    }
+  }
+
+  // play with full auth for Thor + fresh titles from ranking/trending/filter,
+  // so a preview-only response can be told apart from the normal contract
+  const playTargets = [
+    ['thor-auth', THOR_ID, THOR_DETAIL, 0, 0],
+    ['ranking-first', api.ranking?.oldTrending?.first?.subjectId, api.ranking?.oldTrending?.first?.detailPath, 0, 0],
+    ['trending-first-series', api.trending?.first?.subjectId, api.trending?.first?.detailPath, 1, 1],
+    ['filter-movie-first', api.v2.filter?.['movie-latest']?.first?.subjectId, api.v2.filter?.['movie-latest']?.first?.detailPath, 0, 0],
+    ['filter-series-first', api.v2.filter?.['series-latest']?.first?.subjectId, api.v2.filter?.['series-latest']?.first?.detailPath, 1, 1],
+  ];
+  api.v2.playAuth = {};
+  for (const [label, subjectId, detailPath, se, ep] of playTargets) {
+    if (!subjectId || !detailPath) {
+      api.v2.playAuth[label] = { skipped: 'no subject' };
+      continue;
+    }
+    try {
+      const r = await apiFetch(
+        `/wefeed-h5api-bff/subject/play?subjectId=${subjectId}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(detailPath)}`,
+        {
+          headers: {
+            ...auth,
+            'X-Vip-Restrict': '0',
+            Referer: `${ORIGINS[0]}/movies/${detailPath}?id=${subjectId}&type=/movie/detail&detailSe=${se}&detailEp=${ep}&lang=en`,
+          },
+        },
+      );
+      const data = r.json?.data ?? {};
+      const groups = {};
+      for (const key of ['streams', 'hls', 'dash']) {
+        const list = Array.isArray(data[key]) ? data[key] : [];
+        groups[key] = list.map((s) => ({
+          id: s?.id != null ? String(s.id) : null,
+          resolutions: s?.resolutions ?? null,
+          format: s?.format ?? null,
+          size: s?.size ?? null,
+          duration: s?.duration ?? null,
+          vipLocked: s?.vipLocked ?? null,
+          hasSignCookie: Boolean(s?.signCookie),
+          signHeaderKey: s?.signHeaderKey ?? null,
+          url: s?.url ? mediaRef(s.url) : null,
+        }));
+        if (!firstStreamId && list[0]?.id != null && list[0]?.resolutions) firstStreamId = String(list[0].id);
+      }
+      api.v2.playAuth[label] = {
+        subjectId: String(subjectId),
+        detailPath,
+        se,
+        ep,
+        status: r.status,
+        code: r.json?.code ?? null,
+        message: r.json?.message ?? null,
+        hasResource: data.hasResource ?? null,
+        vipLocked: data.vipLocked ?? null,
+        limited: data.limited ?? null,
+        freeNum: data.freeNum ?? null,
+        groups,
+      };
+    } catch (e) {
+      api.v2.playAuth[label] = { error: String(e?.message ?? e).slice(0, 160) };
+    }
+  }
+
+  // detail extras: trailer address, stars, cover.gif, watch limits
+  try {
+    const r = await apiFetch(`/wefeed-h5api-bff/detail?detailPath=${THOR_DETAIL}`, { headers: auth });
+    const data = r.json?.data ?? {};
+    const trailer = data.subject?.trailer?.videoAddress ?? {};
+    api.v2.detailExtras = {
+      watchTimeLimit: data.watchTimeLimit ?? null,
+      isForbid: data.isForbid ?? null,
+      adUnlockRequired: data.adUnlockRequired ?? null,
+      unlockEpisodeCount: data.unlockEpisodeCount ?? null,
+      accessStrategy: data.accessStrategy ?? null,
+      resourceSource: data.resource?.source ?? null,
+      trailer: {
+        definition: trailer.definition ?? null,
+        duration: trailer.duration ?? null,
+        width: trailer.width ?? null,
+        height: trailer.height ?? null,
+        type: trailer.type ?? null,
+        url: trailer.url ? mediaRef(trailer.url) : null,
+      },
+      coverGif: data.subject?.cover?.gif ? mediaRef(data.subject.cover.gif) : null,
+      stills: data.subject?.stills?.url ? mediaRef(data.subject.stills.url) : null,
+      subtitlesField: String(data.subject?.subtitles ?? '').slice(0, 120),
+      starsSample: (data.stars ?? []).slice(0, 3).map((s) => ({
+        name: s?.name,
+        character: s?.character,
+        staffType: s?.staffType,
+        hasAvatar: Boolean(s?.avatarUrl),
+      })),
+      dubsSample: (data.subject?.dubs ?? []).slice(0, 3),
+    };
+  } catch (e) {
+    api.v2.detailExtras = { error: String(e?.message ?? e).slice(0, 160) };
+  }
+
   // captions for the first stream found
   if (firstStreamId) {
     try {
@@ -402,7 +618,7 @@ async function probeBrowser(report) {
       const seen = new Map();
       page.on('response', async (res) => {
         const reqUrl = res.url();
-        if (!/aoneroom\.com|wefeed/.test(reqUrl)) return;
+        if (!reqUrl.includes('h5-api.aoneroom.com')) return;
         const key = `${res.request().method()} ${redactUrl(reqUrl)}`;
         if (seen.has(key)) return;
         seen.set(key, true);
