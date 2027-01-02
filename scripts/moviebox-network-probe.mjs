@@ -667,8 +667,229 @@ async function probeBrowser(report) {
         await context.close().catch(() => {});
       }
     }
+    await probeSession(report, browser);
   } finally {
     await browser.close().catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------------------
+// v3: real web session — what makes search/player work in the browser?
+// Records header/cookie/storage NAMES and shapes only; token values are used
+// inside the page for replay attempts and never leave it.
+// ---------------------------------------------------------------------------
+
+function sanitizeHeaders(headers) {
+  const out = {};
+  for (const [k, v] of Object.entries(headers ?? {})) {
+    const key = k.toLowerCase();
+    if (key === 'cookie') {
+      out.cookieNames = String(v).split(';').map((c) => c.trim().split('=')[0]).filter(Boolean);
+    } else if (/authorization|token|sign|auth/.test(key)) {
+      out[key] = { present: true, length: String(v).length, scheme: String(v).split(' ')[0].slice(0, 12) };
+    } else if (key.startsWith('x-') || key === 'origin' || key === 'referer' || key === 'content-type') {
+      out[key] = String(v).slice(0, 120);
+    }
+  }
+  return out;
+}
+
+async function probeSession(report, browser) {
+  const session = (report.session = { requests: [], errors: [] });
+  const context = await browser.newContext({
+    userAgent: USER_AGENT,
+    locale: 'id-ID',
+    timezoneId: 'Asia/Jakarta',
+  });
+  const page = await context.newPage();
+  page.on('response', async (res) => {
+    const reqUrl = res.url();
+    const interesting =
+      reqUrl.includes('h5-api.aoneroom.com') || /unlock|ad[-_/]?reward|watch[-_/]?ad/i.test(reqUrl);
+    if (!interesting) return;
+    const item = {
+      request: `${res.request().method()} ${redactUrl(reqUrl)}`,
+      status: res.status(),
+      requestHeaders: sanitizeHeaders(res.request().headers()),
+      responseHeaderNames: Object.keys(res.headers()),
+      xUserPresent: Boolean(res.headers()['x-user']),
+      setCookieNames: (res.headers()['set-cookie'] ?? '')
+        .split('\n')
+        .map((c) => c.trim().split('=')[0])
+        .filter(Boolean),
+    };
+    try {
+      const json = await res.json();
+      item.code = json?.code ?? null;
+      item.message = json?.message ?? null;
+      const data = json?.data ?? {};
+      if (Array.isArray(data.items)) item.itemCount = data.items.length;
+      if (Array.isArray(data.subjectList)) item.subjectCount = data.subjectList.length;
+      if ('hasResource' in data) {
+        item.hasResource = data.hasResource;
+        item.vipLocked = data.vipLocked ?? null;
+        item.limited = data.limited ?? null;
+        item.groups = {};
+        for (const key of ['streams', 'hls', 'dash']) {
+          const list = Array.isArray(data[key]) ? data[key] : [];
+          item.groups[key] = list.map((s) => ({
+            resolutions: s?.resolutions ?? null,
+            duration: s?.duration ?? null,
+            size: s?.size ?? null,
+            vipLocked: s?.vipLocked ?? null,
+          }));
+        }
+      }
+      const body = res.request().postData();
+      if (body) {
+        try {
+          const parsed = JSON.parse(body);
+          item.postKeys = Object.keys(parsed);
+          item.postSample = Object.fromEntries(
+            Object.entries(parsed).filter(([k]) => !/token|sign|auth/i.test(k)),
+          );
+        } catch { /* non-JSON */ }
+      }
+    } catch { /* non-JSON */ }
+    session.requests.push(item);
+  });
+
+  try {
+    await page.goto('https://moviebox01.com/web/searchResult?keyword=Avengers', {
+      waitUntil: 'domcontentloaded',
+      timeout: 45000,
+    });
+    await page.waitForTimeout(9000);
+    session.afterSearchUrl = page.url();
+    session.cookies = (await context.cookies()).map((c) => ({
+      name: c.name,
+      domain: c.domain,
+      valueLength: c.value.length,
+      httpOnly: c.httpOnly,
+    }));
+    session.storage = await page.evaluate(() => {
+      const describe = (store) =>
+        Object.keys(store).map((k) => ({ key: k, valueLength: String(store.getItem(k) ?? '').length }));
+      return { local: describe(localStorage), session: describe(sessionStorage) };
+    });
+
+    // In-page replay: cookies ride along with credentials:'include'; also try
+    // every storage value that looks like a JWT as a Bearer token. Only the
+    // winning key NAME is reported, never a value.
+    session.inPageSearch = await page.evaluate(async () => {
+      const api = 'https://h5-api.aoneroom.com/wefeed-h5api-bff/subject/search';
+      const bodies = [
+        ['perPage0-subjectType0', { keyword: 'Avengers', page: 1, perPage: 0, subjectType: 0 }],
+        ['perPage20', { keyword: 'Avengers', page: 1, perPage: 20 }],
+      ];
+      const attempts = [];
+      const run = async (label, headers, body, credentials) => {
+        try {
+          const res = await fetch(api, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...headers },
+            body: JSON.stringify(body),
+            credentials,
+          });
+          const json = await res.json().catch(() => null);
+          attempts.push({
+            label,
+            status: res.status,
+            code: json?.code ?? null,
+            message: json?.message ?? null,
+            itemCount: Array.isArray(json?.data?.items) ? json.data.items.length : null,
+            xUserPresent: Boolean(res.headers.get('x-user')),
+          });
+        } catch (e) {
+          attempts.push({ label, error: String(e?.message ?? e).slice(0, 120) });
+        }
+      };
+      for (const [label, body] of bodies) {
+        await run(`credentials-include:${label}`, {}, body, 'include');
+        await run(`credentials-omit:${label}`, {}, body, 'omit');
+      }
+      const jwtLike = (v) => typeof v === 'string' && v.split('.').length === 3 && v.length > 40;
+      const candidates = [];
+      for (const storeName of ['localStorage', 'sessionStorage']) {
+        const store = window[storeName];
+        for (const k of Object.keys(store)) {
+          const v = store.getItem(k) ?? '';
+          if (jwtLike(v)) candidates.push([`${storeName}:${k}`, v]);
+          try {
+            const parsed = JSON.parse(v);
+            const walk = (o, path) => {
+              if (!o || typeof o !== 'object') return;
+              for (const [kk, vv] of Object.entries(o)) {
+                if (jwtLike(vv)) candidates.push([`${storeName}:${k}.${path}${kk}`, vv]);
+                else if (vv && typeof vv === 'object') walk(vv, `${path}${kk}.`);
+              }
+            };
+            walk(parsed, '');
+          } catch { /* not JSON */ }
+        }
+      }
+      attempts.push({ label: 'jwt-candidates', keys: candidates.map(([k]) => k) });
+      for (const [key, token] of candidates.slice(0, 8)) {
+        await run(`bearer-from:${key}`, { Authorization: `Bearer ${token}` }, bodies[0][1], 'omit');
+        await run(`bearer+cookie-header-blocked:${key}`, { Authorization: `Bearer ${token}` }, bodies[0][1], 'include');
+      }
+      return attempts;
+    });
+
+    // Player page in the same session: what does it request, and does an
+    // in-page play replay return more than the 23s preview?
+    await page.goto(
+      `https://moviebox01.com/movies/${THOR_DETAIL}?id=${THOR_ID}&type=/movie/detail&detailSe=&detailEp=&lang=en`,
+      { waitUntil: 'domcontentloaded', timeout: 45000 },
+    );
+    await page.waitForTimeout(12000);
+    session.playerUrl = page.url();
+    session.playerTextSample = (await page.evaluate(() => document.body?.innerText ?? ''))
+      .replace(/\s+/g, ' ')
+      .slice(0, 800);
+    session.inPagePlay = await page.evaluate(
+      async ({ subjectId, detailPath }) => {
+        const attempts = [];
+        const urls = [
+          ['plain', `https://h5-api.aoneroom.com/wefeed-h5api-bff/subject/play?subjectId=${subjectId}&se=0&ep=0&detailPath=${detailPath}`],
+          ['sign0', `https://h5-api.aoneroom.com/wefeed-h5api-bff/subject/play?subjectId=${subjectId}&se=0&ep=0&detailPath=${detailPath}&streamSignType=0`],
+        ];
+        for (const [label, url] of urls) {
+          for (const credentials of ['include', 'omit']) {
+            try {
+              const res = await fetch(url, { credentials });
+              const json = await res.json().catch(() => null);
+              const data = json?.data ?? {};
+              attempts.push({
+                label: `${label}:${credentials}`,
+                status: res.status,
+                code: json?.code ?? null,
+                message: json?.message ?? null,
+                hasResource: data.hasResource ?? null,
+                vipLocked: data.vipLocked ?? null,
+                limited: data.limited ?? null,
+                freeNum: data.freeNum ?? null,
+                streams: (data.streams ?? []).map((s) => ({
+                  resolutions: s?.resolutions ?? null,
+                  duration: s?.duration ?? null,
+                  size: s?.size ?? null,
+                })),
+                hlsCount: (data.hls ?? []).length,
+                dashCount: (data.dash ?? []).length,
+              });
+            } catch (e) {
+              attempts.push({ label: `${label}:${credentials}`, error: String(e?.message ?? e).slice(0, 120) });
+            }
+          }
+        }
+        return attempts;
+      },
+      { subjectId: THOR_ID, detailPath: THOR_DETAIL },
+    );
+  } catch (e) {
+    session.errors.push(String(e?.message ?? e).slice(0, 200));
+  } finally {
+    await context.close().catch(() => {});
   }
 }
 
