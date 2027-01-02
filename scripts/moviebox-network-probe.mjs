@@ -600,6 +600,31 @@ async function probeApi(report) {
         entry.counts = r.json?.data?.counts ?? null;
         entry.pager = r.json?.data?.pager ?? null;
         entry.first = subjectSummary(r.json?.data?.items?.[0]);
+        // v5: exact web header set — no X-Client-Token, search-page referer
+        const exact = await fetch(`${API}/wefeed-h5api-bff/subject/search`, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': USER_AGENT,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            'X-Vip-Restrict': '1',
+            'X-U-Aid': '',
+            'X-Client-Info': '{"timezone":"Asia/Jakarta"}',
+            'X-No-High-Risk-Restrict': '0',
+            'X-Request-Lang': 'en',
+            Referer: 'https://moviebox01.com/web/searchResult?keyword=Avengers',
+          },
+          body: JSON.stringify({ keyword: 'Avengers', page: 1, perPage: 0, subjectType: 0 }),
+          signal: AbortSignal.timeout(20000),
+        });
+        const exactJson = await exact.json().catch(() => null);
+        entry.exactWebHeaders = {
+          status: exact.status,
+          code: exactJson?.code ?? null,
+          message: exactJson?.message ?? null,
+          itemCount: Array.isArray(exactJson?.data?.items) ? exactJson.data.items.length : null,
+        };
       }
       api.v2.bootstrapSearch[label] = entry;
     } catch (e) {
@@ -743,6 +768,14 @@ async function probeSession(report, browser) {
     timezoneId: 'Asia/Jakarta',
   });
   const page = await context.newPage();
+  // v5: capture the exact Authorization the page itself sends to search
+  // (kept in memory only) so node-side replay can separate token vs headers.
+  let capturedSearchHeaders = null;
+  page.on('request', (req) => {
+    if (req.url().includes('/subject/search') && req.method() === 'POST' && !capturedSearchHeaders) {
+      capturedSearchHeaders = req.headers();
+    }
+  });
   page.on('response', async (res) => {
     const reqUrl = res.url();
     const interesting =
@@ -940,8 +973,57 @@ async function probeSession(report, browser) {
       return attempts;
     });
 
+    // v5 replay matrix with the captured page Authorization (never logged)
+    session.capturedReplay = [];
+    if (capturedSearchHeaders?.authorization) {
+      const captured = capturedSearchHeaders;
+      const variants = [
+        ['captured-exact', { ...captured }],
+        ['captured-no-client-token', { ...captured, 'x-client-token': undefined }],
+        [
+          'bearer-only-web-headers',
+          {
+            'Content-Type': 'application/json',
+            Authorization: captured.authorization,
+            'X-Vip-Restrict': '1',
+            'X-U-Aid': '',
+            'X-Client-Info': '{"timezone":"Asia/Jakarta"}',
+            'X-No-High-Risk-Restrict': '0',
+            'X-Request-Lang': 'en',
+            Referer: 'https://moviebox01.com/web/searchResult?keyword=Avengers',
+            'User-Agent': USER_AGENT,
+          },
+        ],
+      ];
+      for (const [label, headers] of variants) {
+        const clean = Object.fromEntries(Object.entries(headers).filter(([, v]) => v !== undefined));
+        try {
+          const res = await fetch(`${API}/wefeed-h5api-bff/subject/search`, {
+            method: 'POST',
+            headers: clean,
+            body: JSON.stringify({ keyword: 'Avengers', page: 1, perPage: 0, subjectType: 0 }),
+            signal: AbortSignal.timeout(20000),
+          });
+          const json = await res.json().catch(() => null);
+          session.capturedReplay.push({
+            label,
+            status: res.status,
+            code: json?.code ?? null,
+            message: json?.message ?? null,
+            itemCount: Array.isArray(json?.data?.items) ? json.data.items.length : null,
+            headerNames: Object.keys(clean),
+          });
+        } catch (e) {
+          session.capturedReplay.push({ label, error: String(e?.message ?? e).slice(0, 120) });
+        }
+      }
+    }
+
     session.bundleScan = await page.evaluate(async () => {
-      const patterns = ['mb_token', 'X-Source', 'x-source', 'subject/play', 'adUnlock', 'watchTimeLimit', 'x-u-aid', 'X-U-Aid'];
+      const patterns = [
+        'mb_token', 'mb_guest_token', 'tokenCookieKey', 'passport', 'Authorization', 'Bearer',
+        'x-user', 'X-Source', 'subject/play', 'adUnlock', 'watchTimeLimit', 'x-u-aid',
+      ];
       const scriptUrls = [...document.querySelectorAll('script[src]')].map((s) => s.src);
       const hits = [];
       for (const url of scriptUrls.slice(0, 40)) {
