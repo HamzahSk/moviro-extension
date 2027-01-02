@@ -566,6 +566,47 @@ async function probeApi(report) {
     api.v2.detailExtras = { error: String(e?.message ?? e).slice(0, 160) };
   }
 
+  // v4 node-side: which bootstrap endpoint issues a token search accepts?
+  // Web flow: country-code with empty Authorization + X-Client-Token, then
+  // Bearer <x-user token> with x-vip-restrict/x-u-aid/x-no-high-risk-restrict.
+  api.v2.bootstrapSearch = {};
+  for (const [label, path] of [
+    ['country-code', '/wefeed-h5api-bff/country-code'],
+    ['home', '/wefeed-h5api-bff/home?host=moviebox01.com'],
+    ['trending', '/wefeed-h5api-bff/subject/trending?page=0&perPage=1'],
+    ['everyone-search', '/wefeed-h5api-bff/subject/everyone-search'],
+  ]) {
+    try {
+      const boot = await apiFetch(path, { headers: { Authorization: '' } });
+      let token = '';
+      try { token = JSON.parse(boot.headers.get('x-user') ?? '')?.token ?? ''; } catch { /* ignore */ }
+      const entry = { bootstrapStatus: boot.status, tokenLength: token.length };
+      if (token) {
+        const r = await apiFetch('/wefeed-h5api-bff/subject/search', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            'X-Vip-Restrict': '1',
+            'X-U-Aid': '',
+            'X-No-High-Risk-Restrict': '0',
+          },
+          body: { keyword: 'Avengers', page: 1, perPage: 0, subjectType: 0 },
+        });
+        entry.searchStatus = r.status;
+        entry.searchCode = r.json?.code ?? null;
+        entry.searchMessage = r.json?.message ?? null;
+        entry.itemCount = Array.isArray(r.json?.data?.items) ? r.json.data.items.length : null;
+        entry.counts = r.json?.data?.counts ?? null;
+        entry.pager = r.json?.data?.pager ?? null;
+        entry.first = subjectSummary(r.json?.data?.items?.[0]);
+      }
+      api.v2.bootstrapSearch[label] = entry;
+    } catch (e) {
+      api.v2.bootstrapSearch[label] = { error: String(e?.message ?? e).slice(0, 160) };
+    }
+  }
+
   // captions for the first stream found
   if (firstStreamId) {
     try {
@@ -834,6 +875,94 @@ async function probeSession(report, browser) {
         await run(`bearer+cookie-header-blocked:${key}`, { Authorization: `Bearer ${token}` }, bodies[0][1], 'include');
       }
       return attempts;
+    });
+
+    // v4: the web search request carries Bearer <mb_token cookie>. Replay
+    // from inside the page using that cookie value (never recorded), and
+    // scan the JS bundles for the header/source constants the player uses.
+    session.inPageMbToken = await page.evaluate(async () => {
+      const cookie = document.cookie
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('mb_token='));
+      const token = cookie ? decodeURIComponent(cookie.slice('mb_token='.length)) : '';
+      const attempts = [{ label: 'mb_token-cookie', present: Boolean(token), length: token.length }];
+      const webHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'X-Vip-Restrict': '1',
+        'X-U-Aid': '',
+        'X-Client-Info': '{"timezone":"Asia/Jakarta"}',
+        'X-No-High-Risk-Restrict': '0',
+        'X-Request-Lang': 'en',
+      };
+      const run = async (label, url, init) => {
+        try {
+          const res = await fetch(url, init);
+          const json = await res.json().catch(() => null);
+          const data = json?.data ?? {};
+          attempts.push({
+            label,
+            status: res.status,
+            code: json?.code ?? null,
+            message: json?.message ?? null,
+            itemCount: Array.isArray(data.items) ? data.items.length : null,
+            hasResource: data.hasResource ?? null,
+            streams: (data.streams ?? []).map((s) => ({
+              resolutions: s?.resolutions ?? null,
+              duration: s?.duration ?? null,
+              size: s?.size ?? null,
+            })),
+            hlsCount: (data.hls ?? []).length,
+            dashCount: (data.dash ?? []).length,
+          });
+        } catch (e) {
+          attempts.push({ label, error: String(e?.message ?? e).slice(0, 120) });
+        }
+      };
+      if (token) {
+        await run('search-bearer-mb_token', 'https://h5-api.aoneroom.com/wefeed-h5api-bff/subject/search', {
+          method: 'POST',
+          headers: webHeaders,
+          body: JSON.stringify({ keyword: 'Avengers', page: 1, perPage: 0, subjectType: 0 }),
+        });
+        await run(
+          'play-bearer-mb_token',
+          'https://h5-api.aoneroom.com/wefeed-h5api-bff/subject/play?subjectId=305387159886909224&se=0&ep=0&detailPath=thor-UejyJcWFym',
+          { headers: webHeaders },
+        );
+        await run(
+          'play-bearer-mb_token-vip0',
+          'https://h5-api.aoneroom.com/wefeed-h5api-bff/subject/play?subjectId=305387159886909224&se=0&ep=0&detailPath=thor-UejyJcWFym',
+          { headers: { ...webHeaders, 'X-Vip-Restrict': '0' } },
+        );
+      }
+      return attempts;
+    });
+
+    session.bundleScan = await page.evaluate(async () => {
+      const patterns = ['mb_token', 'X-Source', 'x-source', 'subject/play', 'adUnlock', 'watchTimeLimit', 'x-u-aid', 'X-U-Aid'];
+      const scriptUrls = [...document.querySelectorAll('script[src]')].map((s) => s.src);
+      const hits = [];
+      for (const url of scriptUrls.slice(0, 40)) {
+        try {
+          const text = await (await fetch(url)).text();
+          for (const pattern of patterns) {
+            let idx = text.indexOf(pattern);
+            let count = 0;
+            while (idx >= 0 && count < 2) {
+              hits.push({
+                pattern,
+                script: url.split('/').pop(),
+                snippet: text.slice(Math.max(0, idx - 90), idx + 130).replace(/\s+/g, ' '),
+              });
+              idx = text.indexOf(pattern, idx + pattern.length);
+              count++;
+            }
+          }
+        } catch { /* skip */ }
+      }
+      return { scriptCount: scriptUrls.length, hits: hits.slice(0, 60) };
     });
 
     // Player page in the same session: what does it request, and does an
