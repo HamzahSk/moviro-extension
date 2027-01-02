@@ -632,6 +632,93 @@ async function probeApi(report) {
     }
   }
 
+  // v6: play matrix with the exact web header contract (Bearer token, NO
+  // X-Client-Token) across channels, to find which titles return full
+  // streams instead of the 23s preview placeholder.
+  api.v2.playMatrix = [];
+  try {
+    const boot = await apiFetch('/wefeed-h5api-bff/country-code', { headers: { Authorization: '' } });
+    let token = '';
+    try { token = JSON.parse(boot.headers.get('x-user') ?? '')?.token ?? ''; } catch { /* ignore */ }
+    const webHeaders = {
+      Accept: 'application/json',
+      'User-Agent': USER_AGENT,
+      Authorization: `Bearer ${token}`,
+      'X-Vip-Restrict': '1',
+      'X-U-Aid': '',
+      'X-Client-Info': '{"timezone":"Asia/Jakarta"}',
+      'X-No-High-Risk-Restrict': '0',
+      'X-Request-Lang': 'en',
+    };
+    const targets = [];
+    for (const [channel, channelId, sort] of [
+      ['movie', 1, 'Latest'],
+      ['series', 2, 'Latest'],
+      ['anime', 1006, 'Hottest'],
+      ['short', 7, 'Latest'],
+    ]) {
+      const r = await apiFetch('/wefeed-h5api-bff/subject/filter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth },
+        body: { page: 1, perPage: 6, channelId, sort },
+      });
+      const items = r.json?.data?.items ?? [];
+      for (const item of items.slice(0, 3)) {
+        targets.push({
+          channel,
+          title: item?.title,
+          subjectId: item?.subjectId != null ? String(item.subjectId) : null,
+          detailPath: item?.detailPath,
+          subjectType: item?.subjectType,
+          corner: item?.corner ?? null,
+          hasResource: item?.hasResource ?? null,
+        });
+      }
+    }
+    for (const target of targets) {
+      if (!target.subjectId || !target.detailPath) continue;
+      const se = target.subjectType === 1 ? 0 : 1;
+      const ep = target.subjectType === 1 ? 0 : 1;
+      try {
+        const res = await fetch(
+          `${API}/wefeed-h5api-bff/subject/play?subjectId=${target.subjectId}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(target.detailPath)}`,
+          {
+            headers: {
+              ...webHeaders,
+              Referer: `https://moviebox01.com/movies/${target.detailPath}?id=${target.subjectId}&type=/movie/detail&detailSe=${se}&detailEp=${ep}&lang=en`,
+            },
+            signal: AbortSignal.timeout(20000),
+          },
+        );
+        const json = await res.json().catch(() => null);
+        const data = json?.data ?? {};
+        api.v2.playMatrix.push({
+          ...target,
+          se,
+          ep,
+          status: res.status,
+          code: json?.code ?? null,
+          hasResource: data.hasResource ?? null,
+          vipLocked: data.vipLocked ?? null,
+          limited: data.limited ?? null,
+          freeNum: data.freeNum ?? null,
+          streams: (data.streams ?? []).map((s) => ({
+            resolutions: s?.resolutions ?? null,
+            duration: s?.duration ?? null,
+            size: s?.size ?? null,
+            vipLocked: s?.vipLocked ?? null,
+          })),
+          hls: (data.hls ?? []).map((s) => ({ resolutions: s?.resolutions ?? null, duration: s?.duration ?? null })),
+          dashCount: (data.dash ?? []).length,
+        });
+      } catch (e) {
+        api.v2.playMatrix.push({ ...target, error: String(e?.message ?? e).slice(0, 120) });
+      }
+    }
+  } catch (e) {
+    api.v2.playMatrix.push({ error: String(e?.message ?? e).slice(0, 160) });
+  }
+
   // captions for the first stream found
   if (firstStreamId) {
     try {
